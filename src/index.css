@@ -155,3 +155,10 @@
     margin-top: 10px;
   }
 }
+
+/* After a failed submit SurveyJS focuses the first option of the first unanswered question, and its focus style hides
+   the error tint the other options share. Mouse users keep the tint; keyboard users still see focus. */
+.sd-item--error:not(.sd-item--checked) .sd-item__control:focus:not(:focus-visible) + .sd-item__decorator {
+  background: var(--sjs-special-red-light, var(--red-light, rgba(230, 10, 62, 0.1)));
+  box-shadow: var(--sjs-shadow-inner, inset 0 1px 2px 0 rgba(0, 0, 0, 0.15));
+}

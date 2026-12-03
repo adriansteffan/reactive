@@ -1,7 +1,8 @@
 import { type ReactNode, useMemo, useRef, useState } from 'react';
-import { type Experiment, previewTimeline } from '../core/experiment';
+import { type Experiment, paramsChangingTrials, previewTimeline } from '../core/experiment';
 import type { EntryInfo } from '../core/timeline';
 import {
+  encodeParams,
   libraryParams,
   type ParamSpec,
   paramType,
@@ -138,16 +139,26 @@ export const SettingsScreen = ({ experiment }: { experiment: Experiment<any> }) 
   const [excluded, setExcluded] = useState<string[]>(initial.excluded);
   const urlInputRef = useRef<HTMLInputElement>(null);
 
+  const entered = useMemo(
+    () => Object.fromEntries(Object.entries(paramValues).filter(([, value]) => value !== '')),
+    [paramValues],
+  );
+
   // The params build the timeline, and the trials selected in it decide which settings apply
   const current = useMemo(() => {
-    const entered = Object.fromEntries(
-      Object.entries(paramValues).filter(([, value]) => value !== ''),
-    );
     const { entries, error } = preview(experiment, entered, initial.defaults);
     const subset: Record<string, string> = excluded.length > 0 ? { excludeSubset: excluded.join(',') } : {};
     const { settings, problems } = preview(experiment, { ...entered, ...subset }, initial.defaults);
     return { entries, error, problems, subset, settings };
-  }, [experiment, paramValues, initial.defaults, excluded]);
+  }, [experiment, entered, initial.defaults, excluded]);
+
+  // The params drawn for each participant that change the trials, which hide them until they are set
+  const deciding = useMemo(() => {
+    const unset = fieldsOf(experiment.params)
+      .filter((field) => field.defaultValue === undefined && !(field.name in entered))
+      .map((field) => field.name);
+    return paramsChangingTrials(experiment, entered, initial.defaults, unset);
+  }, [experiment, entered, initial.defaults]);
 
   const isExcluded = (entry: EntryInfo) => excluded.includes(entry.id) || excluded.includes(entry.position);
   const leftOut = (entries: EntryInfo[]): EntryInfo[] =>
@@ -172,11 +183,7 @@ export const SettingsScreen = ({ experiment }: { experiment: Experiment<any> }) 
   ];
   const shownFields = experimentFields.filter((field) => !field.spec.hidden);
 
-  // Until these are set, every participant can get other trials, so none are shown
-  const unsetFields =
-    typeof experiment.timeline === 'function'
-      ? experimentFields.filter((field) => field.defaultValue === undefined && !paramValues[field.name])
-      : [];
+  const unsetFields = experimentFields.filter((field) => deciding.includes(field.name));
   const trialsKnown = unsetFields.length === 0;
   const unsetHidden = unsetFields.filter((field) => field.spec.hidden);
 
@@ -217,7 +224,7 @@ export const SettingsScreen = ({ experiment }: { experiment: Experiment<any> }) 
     const query = !Object.keys(values).length
       ? ''
       : useBase64
-        ? `?_b=${btoa(JSON.stringify(values))}`
+        ? `?_b=${encodeParams(values)}`
         : `?${new URLSearchParams(Object.entries(values).map(([key, value]) => [key, String(value)]))}`;
     const baseUrl = window.location.pathname.replace(/\/settings$/, '');
     return `${window.location.origin}${baseUrl}${query}`;

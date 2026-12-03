@@ -34,6 +34,12 @@ import {
 export interface ExperimentConfig {
   showProgressBar?: boolean;
   theme?: Theme;
+  /**
+   * Whether the settings page builds the timeline with every combination of the values of the
+   * random and computed params left unset, to find those that change the trials. Turned off, it
+   * shows the trials only once all of these params are set. On by default.
+   */
+  tryParamCombinations?: boolean;
 }
 
 export interface Experiment<Params extends Record<string, ParamSpec> = Record<string, ParamSpec>> {
@@ -187,6 +193,47 @@ export function previewTimeline(
     if (!(name in own)) settings[owners[name]] = { ...settings[owners[name]], [name]: specs[name] };
   }
   return { entries: describeTimeline(entries), settings, problems };
+}
+
+/**
+ * The params in `unset` that change the trials or settings `previewTimeline` lists for `url`. The
+ * params with `values` are tried in every combination of them, and one changes the trials when
+ * changing it alone does. A param without `values` cannot be tried, so it counts as changing them.
+ */
+export function paramsChangingTrials(
+  experiment: Experiment<any>,
+  url: Record<string, unknown>,
+  defaults: Record<string, unknown>,
+  unset: string[],
+): string[] {
+  if (typeof experiment.timeline !== 'function') return [];
+  if (experiment.config?.tryParamCombinations === false) return unset;
+  const specs: Record<string, ParamSpec> = experiment.params ?? {};
+  let combinations: Record<string, unknown>[] = [{}];
+  for (const name of unset) {
+    const values = specs[name].values;
+    if (values) {
+      combinations = combinations.flatMap((combination) => values.map((value) => ({ ...combination, [name]: value })));
+    }
+  }
+  const listings = combinations.map((values) => {
+    try {
+      const { entries, settings } = previewTimeline(experiment, url, { ...defaults, ...values });
+      return JSON.stringify([entries, Object.entries(settings).map(([owner, params]) => [owner, Object.keys(params)])]);
+    } catch (error) {
+      return (error as Error).message;
+    }
+  });
+  return unset.filter((name) => {
+    if (!specs[name].values) return true;
+    // The first listing for each combination of the other params' values
+    const first = new Map<string, string>();
+    return combinations.some((combination, i) => {
+      const others = JSON.stringify({ ...combination, [name]: undefined });
+      if (!first.has(others)) first.set(others, listings[i]);
+      return first.get(others) !== listings[i];
+    });
+  });
 }
 
 // --- Steps ---

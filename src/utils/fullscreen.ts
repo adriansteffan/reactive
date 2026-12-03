@@ -1,9 +1,11 @@
 export function isFullscreen(): boolean {
   const domFs = !!(document.fullscreenElement || (document as any).webkitFullscreenElement);
   if (!domFs) return false;
-  // On macOS Chrome, `fullscreenElement` can stay set after ESC exit. When truly
-  // in fullscreen, no browser chrome is visible, so outerHeight === innerHeight.
-  return Math.abs(window.outerHeight - window.innerHeight) < 5;
+  // On macOS Chrome, `fullscreenElement` can stay set after ESC exit, so also check that no toolbar is showing.
+  // Browser zoom scales inner and outer sizes differently, so compare proportions rather than pixels: a toolbar
+  // adds height without adding width.
+  const { outerWidth, outerHeight, innerWidth, innerHeight } = window;
+  return Math.abs(outerHeight / innerHeight - outerWidth / innerWidth) < 0.02;
 }
 
 // Safari before 16.4 only has the prefixed API, which reports how a request went through events

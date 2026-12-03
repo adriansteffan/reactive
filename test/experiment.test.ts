@@ -6,7 +6,7 @@ import { fullscreenBlock } from '../src/components/fullscreenblock';
 import ProlificEnding from '../src/components/prolificending';
 import Upload from '../src/components/upload';
 import { type BaseComponentProps } from '../src/core/component';
-import { urlParams } from '../src/core/params';
+import { encodeParams, urlParams } from '../src/core/params';
 import { seedDistributions } from '../src/utils/distributions';
 import {
   buildTimeline,
@@ -14,6 +14,7 @@ import {
   componentParams,
   createRunState,
   defineExperiment,
+  paramsChangingTrials,
   previewTimeline,
   realign,
   startRun,
@@ -69,7 +70,7 @@ describe('params', () => {
 
   test('a value of another type than declared stops the run, wherever it comes from', () => {
     const params = { count: { default: 1 }, on: { default: false }, level: { values: [1, 2], default: 1 } };
-    const base64 = (values: object) => urlParams(`?_b=${btoa(JSON.stringify(values))}`);
+    const base64 = (values: Record<string, unknown>) => urlParams(`?_b=${encodeParams(values)}`);
     expect(() => resolveParams(params, { url: base64({ count: true }) })).toThrow("'count' must be of type number");
     expect(() => resolveParams(params, { overrides: { count: '3' } })).toThrow("'count' must be of type number");
     expect(() => resolveParams(params, { url: urlParams('?on=yes') })).toThrow("'on' must be true or false");
@@ -87,11 +88,23 @@ describe('params', () => {
   });
 
   test('values from the base64 link keep their type', () => {
-    const encoded = btoa(JSON.stringify({ count: 5, group: 'scenario' }));
+    const encoded = encodeParams({ count: 5, group: 'scenario' });
     expect(resolveParams({ count: { default: 1 }, group }, { url: urlParams(`?_b=${encoded}`) })).toEqual({
       count: 5,
       group: 'scenario',
     });
+  });
+
+  test('the base64 link of the settings screen has no + or /, which a link would change', () => {
+    const values = { note: '>>>???' };
+    expect(btoa(JSON.stringify(values))).toMatch(/[+/]/);
+    expect(encodeParams(values)).not.toMatch(/[+/]/);
+    expect(urlParams(`?_b=${encodeParams(values)}`)).toEqual(values);
+  });
+
+  test('the base64 link keeps any character', () => {
+    const values = { note: 'Müller – 5 € 😀' };
+    expect(urlParams(`?_b=${encodeParams(values)}`)).toEqual(values);
   });
 
   test("a simulated participant's params override the URL and the default", () => {
@@ -234,6 +247,36 @@ describe('building', () => {
     expect(groups({})).toEqual([['General', ['dev']], ['ParamAnswer', ['speed']], ['Upload', ['upload', 'download']]]);
     expect(groups({ excludeSubset: 'upload' })).toEqual([['General', ['dev']], ['ParamAnswer', ['speed']]]);
     expect(groups({ excludeSubset: '1' })).toEqual([['General', ['dev']], ['Upload', ['upload', 'download']]]);
+  });
+
+  test('the settings screen finds the unset params that change the trials, in every combination of their values', () => {
+    const experiment = defineExperiment({
+      params: {
+        group: { values: ['a', 'b'], random: true },
+        order: { values: ['plain', 'reversed'], random: true },
+        speed: { values: [1, 2, 3], random: true },
+      },
+      timeline: ({ group, order, speed }) => {
+        const trials = [Answer.trial('first', { value: speed }), Answer.trial('second')];
+        return group === 'b' && order === 'reversed' ? trials.reverse() : trials;
+      },
+    });
+    const changing = (url: Record<string, unknown>, unset: string[]) =>
+      paramsChangingTrials(experiment, url, { group: 'a', order: 'plain', speed: 1 }, unset);
+    expect(changing({}, ['group', 'order', 'speed'])).toEqual(['group', 'order']);
+    expect(changing({ group: 'a' }, ['order', 'speed'])).toEqual([]);
+    expect(changing({ group: 'b' }, ['order', 'speed'])).toEqual(['order']);
+  });
+
+  test('a param without values always changes the trials, unless the timeline is not a function', () => {
+    const experiment = defineExperiment({
+      params: { group: { values: ['a', 'b'], random: true }, seed: { default: () => Math.random() } },
+      timeline: () => [Answer.trial('a')],
+    });
+    expect(paramsChangingTrials(experiment, {}, {}, ['group', 'seed'])).toEqual(['seed']);
+    expect(paramsChangingTrials({ ...experiment, timeline: [Answer.trial('a')] }, {}, {}, ['group', 'seed'])).toEqual([]);
+    const untried = { ...experiment, config: { tryParamCombinations: false } };
+    expect(paramsChangingTrials(untried, {}, {}, ['group', 'seed'])).toEqual(['group', 'seed']);
   });
 
   test('markers stay when the settings screen leaves entries out, so every ifGoto keeps its target', () => {

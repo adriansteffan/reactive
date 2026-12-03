@@ -192,7 +192,16 @@ export function resolveParams(
   return values;
 }
 
-/** The params in a URL: the plain ones, and those in the base64 JSON of `_b`, which take precedence. */
+/**
+ * The `_b` of a link: the params as UTF-8 JSON in base64url. btoa only takes characters up to
+ * U+00FF, so it gets the bytes, and a link would read a `+` as a space.
+ */
+export function encodeParams(values: Record<string, unknown>): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(values));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+/** The params in a URL: the plain ones, and those in the UTF-8 JSON of `_b`, in base64url, which take precedence. */
 export function urlParams(search = window.location.search): Record<string, unknown> {
   const searchParams = new URLSearchParams(search);
   const plain: Record<string, unknown> = Object.fromEntries(searchParams);
@@ -200,7 +209,8 @@ export function urlParams(search = window.location.search): Record<string, unkno
   const encoded = searchParams.get('_b');
   if (!encoded) return plain;
   try {
-    return { ...plain, ...JSON.parse(atob(encoded)) };
+    const bytes = Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+    return { ...plain, ...JSON.parse(new TextDecoder().decode(bytes)) };
   } catch {
     // An unreadable _b is ignored
     return plain;

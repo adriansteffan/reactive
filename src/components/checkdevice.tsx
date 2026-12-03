@@ -80,9 +80,9 @@ function CheckDevice({
       const userAgent = navigator.userAgent;
       const { browser, browserVersion, operatingSystem } = describeUserAgent(userAgent);
 
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-        userAgent,
-      );
+      // iPadOS names itself a Mac. Some Macs have touch screens too, but their main pointer is still the trackpad.
+      const isIPad = /Macintosh/.test(userAgent) && matchMedia('(pointer: coarse)').matches;
+      const isMobile = isIPad || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
 
       const hasWebAudio = !!(
         window.AudioContext ||

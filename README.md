@@ -49,7 +49,7 @@ Premade components available so far:
 * MicrophoneCheck: used to test the voice recording feature and choose a preferred microphone to use
 * CanvasBlock: A sequence of canvas slides with keyboard responses, for timed tasks (see [Timed slides](#timed-slides))
 * StoreUI: A form that writes its fields to the store
-* CheckDevice: Gathers information about the participant's device and can stop participants whose device does not fit
+* CheckDevice: Gathers information about the participant's device and can stop participants whose device does not fit, such as phones and tablets with `acceptDevice: (device) => !device.isMobile`. iPads name themselves a Mac, so `isMobile` recognizes them by their main pointer, a finger rather than a trackpad; one with a trackpad or mouse attached may pass as a computer.
 * fullscreenBlock: Runs its trials in fullscreen, after a screen that asks the participant into it (see [Fullscreen](#fullscreen))
 * ProlificEnding: Shows the Prolific completion code
 * Quest (extra): SurveyJS questionnaires

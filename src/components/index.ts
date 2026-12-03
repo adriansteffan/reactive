@@ -11,6 +11,7 @@ export { default as ExperimentRunner } from '../runner/experimentrunner';
 export { default as RequestFilePermission } from './requestfilepermission';
 export { default as CanvasBlock } from './canvasblock';
 export { default as CheckDevice } from './checkdevice';
+export { default as Preload, type PreloadResult } from './preload';
 export { default as StoreUI } from './storeui';
 export { default as VoiceRecording } from './voicerecording';
 export { RandomDotKinematogram } from './randomdotkinematogram';

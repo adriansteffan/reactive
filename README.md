@@ -50,6 +50,7 @@ Premade components available so far:
 * CanvasBlock: A sequence of canvas slides with keyboard responses, for timed tasks (see [Timed slides](#timed-slides))
 * StoreUI: A form that writes its fields to the store
 * CheckDevice: Gathers information about the participant's device and can stop participants whose device does not fit, such as phones and tablets with `acceptDevice: (device) => !device.isMobile`. iPads name themselves a Mac, so `isMobile` recognizes them by their main pointer, a finger rather than a trackpad; one with a trackpad or mouse attached may pass as a computer.
+* Preload: Loads images before the trials that show them, given by their addresses, such as `'/assets/cauldron.png'` for `public/assets/cauldron.png`. It waits until they have loaded, showing how many have, and ends at once if they already have. With `blocking: false` it only starts loading them and ends at once, so they load while the participant reads instructions, and a later Preload of the same images waits only for what is left. An `<img>` with the same address then shows its image without loading it again. It records how long the participant waited and the images that failed to load.
 * fullscreenBlock: Runs its trials in fullscreen, after a screen that asks the participant into it (see [Fullscreen](#fullscreen))
 * ProlificEnding: Shows the Prolific completion code
 * Quest (extra): SurveyJS questionnaires
@@ -726,6 +727,7 @@ createParticipants: () => {
 | Upload | *(none)* | | | Builds CSVs and POSTs to backend |
 | StoreUI | *(none)* | | | Uses field default values |
 | CheckDevice | *(none)* | | | Returns simulated device info |
+| Preload | *(none)* | | | Ends at once, having waited 0 ms, with no failed images |
 | VoiceRecording | `respondTTS`, `respondBase64` | `content` | the text to speak, or the audio as base64 | Platform TTS with default text; falls back to dummy sine tone |
 | fullscreenBlock's screen, MicrophoneCheck, ProlificEnding, RequestFilePermission | *(none)* | | | No-op, advances immediately |
 
@@ -754,7 +756,7 @@ Upload.trial('upload')
 
 | Component | Default CSV | Notes |
 |---|---|---|
-| PlainInput, Quest, CheckDevice, VoiceRecording | session | Columns in the single session row, namespaced by trial name |
+| PlainInput, Quest, CheckDevice, Preload, VoiceRecording | session | Columns in the single session row, namespaced by trial name |
 | Text | `text` | One row per Text component |
 | Screen | `screen` | One row per Screen |
 | CanvasBlock | `canvas` | One row per slide, with built-in flattener |

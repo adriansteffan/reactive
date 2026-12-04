@@ -94,7 +94,7 @@ function Quest({
   const useCustomBg = !!containerClass || contextTheme.startsWith('dark');
 
   return (
-    <div className={`min-h-screen ${containerClass ?? th.containerBg}`}>
+    <div className={`relative min-h-screen ${containerClass ?? th.containerBg}`}>
       {!useCustomBg && <div className='absolute inset-0 -z-10 h-full w-full bg-white bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]' />}
       <div className={`max-w-4xl mx-auto px-4 ${className}${useCustomBg ? ' quest-custom-bg' : ''}`}>
         <Survey model={survey} />

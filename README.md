@@ -213,6 +213,8 @@ Its row records the `response`, the `key` that gave it, empty for a button, and 
 
 The buttons are all as wide as the widest, so that none stands out. `centered: false` starts the stimulus at the top of the screen instead of its middle, and `animate: true` slides it in with its buttons.
 
+A Screen stays hidden until the images in its content have loaded and decoded, so that the reaction time starts when the stimulus can be seen. Waiting for the decoding can leave one blank frame between two screens, even with images that a Preload has already loaded. `skipDecodeWait: true` shows a Screen whose images have all loaded at once. Browsers may discard the decoded copy of an image that has not been on screen for a while, though, and such an image then appears a frame or two after the rest of the Screen.
+
 The content is shown as it is. Text that should look like that of the other screens goes in an `Article`:
 
 ```tsx

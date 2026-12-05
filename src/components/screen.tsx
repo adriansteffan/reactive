@@ -68,6 +68,11 @@ type ScreenFields = {
   centered?: boolean;
   /** Slides the stimulus and its buttons in. */
   animate?: boolean;
+  /**
+   * Shows images that have already loaded at once, instead of waiting for them to decode, which can leave
+   * a blank frame between screens. An image whose decoded copy the browser discarded may then appear a frame late.
+   */
+  skipDecodeWait?: boolean;
 };
 
 // An answer ends the trial, unless endsTrial is false or the trial records every answer
@@ -133,7 +138,18 @@ function recordAnswer(
   );
 }
 
-function Screen({ content, response, displayDurationMs, className = '', containerClass, centered = true, animate = false, next, store }: ScreenProps) {
+function Screen({
+  content,
+  response,
+  displayDurationMs,
+  className = '',
+  containerClass,
+  centered = true,
+  animate = false,
+  skipDecodeWait = false,
+  next,
+  store,
+}: ScreenProps) {
   const th = t(useTheme());
   // The content and its buttons, hidden until the images in the content can show
   const stageRef = useRef<HTMLDivElement>(null);
@@ -209,10 +225,9 @@ function Screen({ content, response, displayDurationMs, className = '', containe
     window.addEventListener('keydown', onKeyDown);
     // The clock starts once every image has loaded and decoded, so their loading time is not part
     // of a reaction time; an image that fails to load shows as broken instead of holding up the trial.
-    // Loaded images, such as preloaded ones, show at once: decode() answers only after a task, which
-    // can come after the next frame and leave it blank
+    // decode() answers only after a task, which can come after the next frame and leave it blank
     const images = Array.from(stageRef.current?.querySelectorAll('img') ?? []);
-    if (images.every((image) => image.complete && image.naturalWidth > 0)) {
+    if (skipDecodeWait && images.every((image) => image.complete && image.naturalWidth > 0)) {
       frameId = requestAnimationFrame(frame);
     } else {
       Promise.all(images.map((image) => image.decode().catch(() => undefined))).then(() => {
@@ -224,7 +239,7 @@ function Screen({ content, response, displayDurationMs, className = '', containe
       window.removeEventListener('keydown', onKeyDown);
       cancelAnimationFrame(frameId);
     };
-  }, [next, response, displayDurationMs, refreshRate]);
+  }, [next, response, displayDurationMs, refreshRate, skipDecodeWait]);
 
   const buttons = answersOf(response).filter((answer) => answer.button !== undefined);
 

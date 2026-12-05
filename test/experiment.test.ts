@@ -279,6 +279,24 @@ describe('building', () => {
     expect(paramsChangingTrials(untried, {}, {}, ['group', 'seed'])).toEqual(['group', 'seed']);
   });
 
+  test('beyond 1,000 combinations, the settings screen tries none and every unset param changes the trials', () => {
+    const order = { values: ['123', '132', '213', '231', '312', '321'], random: true } as const;
+    let builds = 0;
+    const experiment = defineExperiment({
+      params: { a: order, b: order, c: order, d: order },
+      timeline: () => {
+        builds++;
+        return [Answer.trial('a')];
+      },
+    });
+    // 6 ** 4 = 1296 combinations
+    expect(paramsChangingTrials(experiment, {}, {}, ['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
+    expect(builds).toBe(0);
+    // 6 ** 3 = 216 combinations
+    expect(paramsChangingTrials(experiment, {}, {}, ['a', 'b', 'c'])).toEqual([]);
+    expect(builds).toBeGreaterThan(0);
+  });
+
   test('markers stay when the settings screen leaves entries out, so every ifGoto keeps its target', () => {
     const experiment = defineExperiment({
       timeline: [

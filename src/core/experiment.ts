@@ -37,7 +37,8 @@ export interface ExperimentConfig {
   /**
    * Whether the settings page builds the timeline with every combination of the values of the
    * random and computed params left unset, to find those that change the trials. Turned off, it
-   * shows the trials only once all of these params are set. On by default.
+   * shows the trials only once all of these params are set, as it also does while more than
+   * 1,000 combinations are left. On by default.
    */
   tryParamCombinations?: boolean;
 }
@@ -195,10 +196,15 @@ export function previewTimeline(
   return { entries: describeTimeline(entries), settings, problems };
 }
 
+// The settings page tries the combinations again at every change in its form, and in a browser each
+// takes about 0.1 to 0.6 ms, so beyond this many it freezes for seconds
+const maxParamCombinations = 1000;
+
 /**
  * The params in `unset` that change the trials or settings `previewTimeline` lists for `url`. The
  * params with `values` are tried in every combination of them, and one changes the trials when
- * changing it alone does. A param without `values` cannot be tried, so it counts as changing them.
+ * changing it alone does. A param without `values` cannot be tried, so it counts as changing them,
+ * as every param does with more than `maxParamCombinations` combinations.
  */
 export function paramsChangingTrials(
   experiment: Experiment<any>,
@@ -209,6 +215,8 @@ export function paramsChangingTrials(
   if (typeof experiment.timeline !== 'function') return [];
   if (experiment.config?.tryParamCombinations === false) return unset;
   const specs: Record<string, ParamSpec> = experiment.params ?? {};
+  const count = unset.reduce((product, name) => product * (specs[name].values?.length ?? 1), 1);
+  if (count > maxParamCombinations) return unset;
   let combinations: Record<string, unknown>[] = [{}];
   for (const name of unset) {
     const values = specs[name].values;

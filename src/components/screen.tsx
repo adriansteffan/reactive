@@ -208,11 +208,17 @@ function Screen({ content, response, displayDurationMs, className = '', containe
 
     window.addEventListener('keydown', onKeyDown);
     // The clock starts once every image has loaded and decoded, so their loading time is not part
-    // of a reaction time; an image that fails to load shows as broken instead of holding up the trial
+    // of a reaction time; an image that fails to load shows as broken instead of holding up the trial.
+    // Loaded images, such as preloaded ones, show at once: decode() answers only after a task, which
+    // can come after the next frame and leave it blank
     const images = Array.from(stageRef.current?.querySelectorAll('img') ?? []);
-    Promise.all(images.map((image) => image.decode().catch(() => undefined))).then(() => {
-      if (!done) frameId = requestAnimationFrame(frame);
-    });
+    if (images.every((image) => image.complete && image.naturalWidth > 0)) {
+      frameId = requestAnimationFrame(frame);
+    } else {
+      Promise.all(images.map((image) => image.decode().catch(() => undefined))).then(() => {
+        if (!done) frameId = requestAnimationFrame(frame);
+      });
+    }
     return () => {
       done = true;
       window.removeEventListener('keydown', onKeyDown);

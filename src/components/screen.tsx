@@ -1,4 +1,4 @@
-import React, { createElement, useCallback, useLayoutEffect, useRef } from 'react';
+import React, { createElement, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import { type BaseComponentProps, defineComponent, type SimulatorArgs } from '../core/component';
 import { t, useTheme } from '../runner/theme';
 import { type CanvasSize, type Draw, prepareCanvas } from '../utils/canvas';
@@ -6,8 +6,10 @@ import { uniform } from '../utils/distributions';
 import { keyAnswer, type ResponseKey, responseKey } from '../utils/keys';
 import { halfFrameMs } from '../utils/time';
 
-/** An answer the participant gives by a key, a button, or both. */
-export type ScreenChoice = { key: ResponseKey; button?: string } | { key?: ResponseKey; button: string };
+/** An answer the participant gives by a key, a button, or both. A button shows text or any React. */
+export type ScreenChoice =
+  | { key: ResponseKey; button?: ReactNode }
+  | { key?: ResponseKey; button: NonNullable<ReactNode> };
 
 interface ScreenResponseFields {
   /** Keys that answer, each recorded as itself, letters in either case; `true` for any key. */
@@ -86,7 +88,7 @@ type ScreenEnd =
 
 export type ScreenProps = ScreenFields & ScreenEnd & BaseComponentProps<ScreenData>;
 
-type Answer = { response: string; key?: ResponseKey; button?: string };
+type Answer = { response: string; key?: ResponseKey; button?: ReactNode };
 
 // The declared answers: the named choices, then the keys and buttons, which are recorded as themselves
 function answersOf(response: ScreenResponseFields | undefined): Answer[] {
@@ -336,10 +338,12 @@ export default defineComponent({
     if (!ends) {
       return 'A Screen would never end. Give it a displayDurationMs, or a response with a timeLimitMs, or with keys, buttons or choices whose first answer ends it.';
     }
-    // Keys count in any case, so two that differ only in case are the same key
+    // Keys count in any case, so two that differ only in case are the same key. Buttons are compared by
+    // their text, since two pieces of markup cannot be
     const givenBy = new Map<string, string>();
     for (const answer of answers) {
-      for (const way of [answer.key && `key '${answer.key.toLowerCase()}'`, answer.button && `button '${answer.button}'`]) {
+      const button = typeof answer.button === 'string' && answer.button;
+      for (const way of [answer.key && `key '${answer.key.toLowerCase()}'`, button && `button '${button}'`]) {
         if (!way) continue;
         const other = givenBy.get(way);
         if (other !== undefined) {

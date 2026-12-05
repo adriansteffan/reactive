@@ -520,6 +520,7 @@ Screen.trial('face', {
   displayDurationMs: 500,
 });
 Screen.trial('fixation', { content: '+', displayDurationMs: 500 });
+Screen.trial({ response: { choices: { yes: { button: <><img src='yes.png' alt='' />Yes</> }, no: { key: 'n' } } } });
 Screen.trial({ content: <Article><p>Text</p></Article>, response: { buttons: ['Yes', 'No'], buttonDelayMs: 1000 }, centered: false, animate: true });
 Screen.trial({
   content: ({ respond }) => <Canvas draw={(ctx, width, height) => ctx.fillRect(0, 0, width, height)} onClick={(x, y) => respond({ x, y })} />,

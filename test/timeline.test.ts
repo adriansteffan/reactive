@@ -857,6 +857,13 @@ describe('components', () => {
     await expect(run([Screen.trial({ response: { keys: [] } })])).rejects.toThrow('would never end');
   });
 
+  test("a Screen's buttons can show markup, and its answers are still recorded by their names", async () => {
+    const button = (text: string) => createElement('span', null, createElement('img', { src: `${text}.png`, alt: '' }), text);
+    const choices = { effective: { button: button('Effective') }, ineffective: { button: button('Ineffective') } };
+    const rows = await run(Array.from({ length: 20 }, () => Screen.trial({ response: { choices } })));
+    for (const { recorded } of rows) expect(['effective', 'ineffective']).toContain(recorded.response);
+  });
+
   test("a replacement builds on the default simulator, keeping the participant it returns", async () => {
     const Tap = defineComponent({
       name: 'Tap',

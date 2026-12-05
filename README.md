@@ -201,7 +201,7 @@ Its row records the `response`, the `key` that gave it, empty for a button, and 
 
 | `response` field | Description |
 |---|---|
-| `choices` | Answers recorded by their names, each given by a `key`, a `button`, or both |
+| `choices` | Answers recorded by their names, each given by a `key`, a `button`, or both. A button shows text or any React, such as a picture above a word |
 | `keys` | Keys recorded as themselves, or `true` for any key |
 | `buttons` | Buttons recorded as their text |
 | `buttonDelayMs` | Fades the buttons in this long after the stimulus appears; they take no clicks before, while keys count and reaction times run from the stimulus as always |
@@ -248,7 +248,7 @@ timeline: ({ group }) => [
 ],
 ```
 
-Both groups record `happy` and `sad`, and the key next to it. Two answers that share a key or a button stop the experiment when it loads, since only one of them could be given.
+Both groups record `happy` and `sad`, and the key next to it. Two answers that share a key or the text of a button stop the experiment when it loads, since only one of them could be given.
 
 The content can also answer by itself. As a function, it receives `respond`, which ends the trial with whatever it is given as the `response`; an object is written to the CSV as JSON. The function is rendered as a component, so it can use hooks. `Canvas` draws within the content, sized like a CanvasBlock, and its `onClick` gives a click's position in the drawing's coordinates:
 

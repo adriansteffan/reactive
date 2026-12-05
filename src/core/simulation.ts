@@ -1,4 +1,5 @@
 import { countDraws, seedDistributions, withStream } from '../utils/distributions';
+import { alphanumericId, prolificId } from '../utils/ids';
 import { setBackendUrl } from './backend';
 import type { ParticipantState, SimulateResult, SimulatorArgs } from './component';
 import { createRunState, type Experiment, respond, startRun, trialAt } from './experiment';
@@ -10,11 +11,13 @@ export const noopSimulate = () => ({ recorded: {} as any });
 
 /**
  * Runs one simulated participant through the experiment. Its `params` set the experiment's
- * params, and its `urlParams` are recorded like undeclared URL params.
+ * params, and its `urlParams` are recorded like undeclared URL params. A run that ends on Prolific
+ * also records `prolificIds`, the params Prolific adds to its links, unless `urlParams` sets them.
  */
 export async function simulateParticipant(
   experiment: Experiment<any>,
   participant: ParticipantState,
+  prolificIds: Record<string, string> = {},
 ): Promise<ExperimentData> {
   const initialParticipant = { ...participant };
   // The participant as the trials so far have left it
@@ -22,11 +25,8 @@ export async function simulateParticipant(
 
   const run = startRun(experiment, { url: {}, overrides: participant.params });
   const { compiled } = run;
-  let state = createRunState(
-    compiled,
-    createExperimentData({ userAgent: 'simulated', url: participant.urlParams ?? {}, run }),
-    {},
-  );
+  const url = { ...(compiled.components.has('ProlificEnding') ? prolificIds : {}), ...participant.urlParams };
+  let state = createRunState(compiled, createExperimentData({ userAgent: 'simulated', url, run }), {});
   let currentTime = 0;
 
   let content = trialAt(compiled, state.pointer);
@@ -91,6 +91,7 @@ export interface RunSimulationConfig {
 // What a random stream is for, as part of its seed
 const PARTICIPANT_LIST = 0;
 const PARTICIPANT = 1;
+const PROLIFIC_IDS = 2;
 
 /**
  * Simulates the experiment's participants, several at a time, and uploads their data through
@@ -113,6 +114,8 @@ export async function runSimulation(
   // The list and every participant draw from streams of their own, which never overlap, also across seeds
   seedDistributions([seed, PARTICIPANT_LIST]);
   const participants = config.createParticipants();
+  // Every participant takes part in the same Prolific study
+  const studyId = alphanumericId(24);
   const concurrency = config.concurrency ?? process.getBuiltinModule('os').cpus().length;
 
   // On a free port, so that it never collides with a running dev server
@@ -134,7 +137,15 @@ export async function runSimulation(
     while (nextIndex < participants.length) {
       const index = nextIndex++;
       try {
-        await withStream([seed, PARTICIPANT, index], () => simulateParticipant(experiment, participants[index]));
+        // From a stream of their own, so that a participant draws the same with or without a ProlificEnding
+        const prolificIds = await withStream([seed, PROLIFIC_IDS, index], async () => ({
+          PROLIFIC_PID: prolificId(),
+          STUDY_ID: studyId,
+          SESSION_ID: alphanumericId(24),
+        }));
+        await withStream([seed, PARTICIPANT, index], () =>
+          simulateParticipant(experiment, participants[index], prolificIds),
+        );
       } catch (error) {
         errors.push({ index, error });
       }

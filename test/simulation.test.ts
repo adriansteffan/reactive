@@ -1,4 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test';
+import ProlificEnding from '../src/components/prolificending';
 import Upload from '../src/components/upload';
 import type { BaseComponentProps } from '../src/core/component';
 import { countDraws, normal, uniform } from '../src/utils/distributions';
@@ -88,6 +89,39 @@ describe('runSimulation', () => {
     }, { '/backend/data': { POST: () => Response.json({ status: 200 }) } });
     expect(warn.mock.calls[0]?.[0]).toContain('drew 1 random number(s) while it loaded');
     warn.mockRestore();
+  });
+
+  test('a study that ends on Prolific records the IDs of Prolific links, without changing what participants draw', async () => {
+    const ending = (onProlific: boolean, simulation: Experiment['simulation']) =>
+      defineExperiment({
+        simulation,
+        timeline: [
+          [1, 2, 3].map((item) => Rated.trial({ item })),
+          Upload.trial('upload'),
+          onProlific && ProlificEnding.trial({ prolificCode: 'CODE' }),
+        ],
+      });
+    const parsed = (uploads: Record<string, string>) => Object.values(uploads).map((raw) => JSON.parse(raw));
+    const idsOf = (run: any) => Object.fromEntries(['PROLIFIC_PID', 'STUDY_ID', 'SESSION_ID'].map((name) => [name, run.session.params[name]?.value]));
+    const ratingsOf = (run: any) => run.trials.map((trial: any) => trial.recorded.rating);
+
+    const onProlific = parsed(await simulate(ending(true, { seed: 5, createParticipants })));
+    const elsewhere = parsed(await simulate(ending(false, { seed: 5, createParticipants })));
+    expect(onProlific.map(ratingsOf)).toEqual(elsewhere.map(ratingsOf));
+    expect(elsewhere.map(idsOf)).toEqual(elsewhere.map(() => ({ PROLIFIC_PID: undefined, STUDY_ID: undefined, SESSION_ID: undefined })));
+    const ids = onProlific.map(idsOf);
+    for (const { PROLIFIC_PID, SESSION_ID } of ids) {
+      expect(PROLIFIC_PID).toMatch(/^[A-Za-z0-9]{24}$/);
+      expect(SESSION_ID).toMatch(/^[A-Za-z0-9]{24}$/);
+    }
+    expect(new Set(ids.map((id) => id.PROLIFIC_PID)).size).toBe(8);
+    expect(new Set(ids.map((id) => id.STUDY_ID)).size).toBe(1);
+
+    // A participant's own urlParams win
+    const own = parsed(
+      await simulate(ending(true, { seed: 5, createParticipants: () => [{ id: 0, urlParams: { PROLIFIC_PID: 'own' } }] })),
+    );
+    expect(idsOf(own[0]).PROLIFIC_PID).toBe('own');
   });
 });
 

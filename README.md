@@ -571,17 +571,19 @@ createParticipants: () => sampleParticipants('sobol', 10, { ... }).map((p, i) =>
 })),
 ```
 
-To produce simulated runs whose session CSV matches real Prolific runs (so payout/analysis scripts work on both), attach a `urlParams` object to each simulated participant. These are recorded like URL params the experiment does not declare, and land in the CSV with a `url_` prefix.
+A real run records the URL params the experiment does not declare, in the CSV with a `url_` prefix. Prolific's links carry three: `PROLIFIC_PID`, `STUDY_ID` and `SESSION_ID`. So that payout and analysis scripts work on simulated data as on real data, a simulated participant of an experiment that ends on a ProlificEnding records them too: a `PROLIFIC_PID` and `SESSION_ID` of its own, and a `STUDY_ID` that all share. They come from a random stream of their own, so the participants draw the same with or without them.
+
+Other URL params go in a participant's `urlParams`, which also win over these:
 
 ```tsx
-import { sampleParticipants, prolificId } from '@adriansteffan/reactive';
+import { alphanumericId, sampleParticipants } from '@adriansteffan/reactive';
 
 createParticipants: () => sampleParticipants('sobol', 10, {
   needForCognition: { distribution: 'normal', mean: 3.5, sd: 0.8 },
 }).map((p) => ({
   ...p,
   urlParams: {
-    PROLIFIC_PID: prolificId(),
+    referrer: alphanumericId(8),
   },
 })),
 ```

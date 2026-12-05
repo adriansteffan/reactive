@@ -38,6 +38,14 @@ export const useTutorialSlide = ({ locked = false } = {}) => {
   };
 };
 
+/** A slide of text aligned left under an optional figure, which is centred */
+export const FigureSlide = ({ figure, children }: { figure?: ReactNode; children: ReactNode }) => (
+  <div className='flex max-w-[50rem] flex-col items-center gap-14 px-6 text-xl'>
+    {figure}
+    <div className='flex flex-col gap-8 self-stretch'>{children}</div>
+  </div>
+);
+
 export interface TutorialProps
   extends BaseComponentProps<{ slides: Record<number, Record<string, unknown>> }> {
   slides: ReactNode[];

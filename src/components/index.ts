@@ -1,5 +1,6 @@
 export { default as Text } from './text';
 export { Article } from './article';
+export { PaperCutout } from './papercutout';
 export { default as Screen, Canvas, type ScreenAnswer, type ScreenChoice, type ScreenControls, type ScreenData, type ScreenResponse } from './screen';
 export { default as PlainInput } from './plaininput';
 export { default as ProlificEnding } from './prolificending';

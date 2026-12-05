@@ -57,7 +57,7 @@ Premade components available so far:
     * ... all questiontypes supported by SurveyJS can be used
     * voicerecorder: a custom question type that allows participants to record voice
     * your own question types, as React components passed by name to `customQuestions`
-* Tutorial (extra): A paginated slide deck with navigation, dot indicators, and optional interactive slides via `useTutorialSlide`
+* Tutorial (extra): A paginated slide deck with navigation, dot indicators, and optional interactive slides via `useTutorialSlide`. A `FigureSlide` lays out a slide as text aligned left under an optional `figure`, which is centred, such as a picture.
 * DeckSampling and DeckChoice (extra): Two decks of cards for decisions from experience, drawn from in a set order or at random, and a choice between them (see [Decks of cards](#decks-of-cards))
 * RandomDotKinematogram: A random dot kinematogram (RDK) stimulus for motion perception experiments
 * VoiceRecording: A standalone voice recording trial with pause/stop controls, optional minimum duration warning, and confirmation dialog
@@ -73,7 +73,7 @@ and import them from their own entry points:
 
 ```tsx
 import { Quest } from '@adriansteffan/reactive/quest';
-import { Tutorial, useTutorialSlide } from '@adriansteffan/reactive/tutorial';
+import { FigureSlide, Tutorial, useTutorialSlide } from '@adriansteffan/reactive/tutorial';
 import { DeckChoice, DeckSampling } from '@adriansteffan/reactive/decks';
 ```
 
@@ -227,6 +227,8 @@ Screen.trial('vote', {
   animate: true,
 }),
 ```
+
+A `PaperCutout` shows an image on a piece of paper torn out around it, such as `<PaperCutout src='/assets/pumpkin.png' alt='Pumpkin' className='w-32' />`. Its `variant` is `'outlined'` by default, with a black outline and a solid shadow, `'hard'` for the solid shadow alone, or `'soft'` for a blurred one. With `wobble`, it tilts a little to a new angle every few seconds, unless the participant's system asks for reduced motion. Each image gets its own tear, the same at every visit, so an image whose tear looks wrong needs a different file name.
 
 With `endsTrial: false`, every trial lasts until its time limit, whenever the answer came, as fixed-duration designs need. With `recordAll`, a trial records each answer in `responses`, in order, such as a press for every target in a stream; `response`, `key` and `reactionTimeMs` still hold the first. In the screen CSV, such a trial has a row for each answer, or one empty row without any. Both need a time limit, and the types reject `recordAll` together with `endsTrial: true`.
 

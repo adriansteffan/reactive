@@ -72,8 +72,8 @@ function Upload({
   content,
   uploadingContent,
   errorContent,
-  buttonText = 'Submit Data',
-  retryButtonText = 'Try Again',
+  buttonText = 'Submit data',
+  retryButtonText = 'Try again',
 }: BaseComponentProps & {
   sessionId?: string | null;
   generateFiles?: (input: { sessionId: string; data: ExperimentData; store: Store }) => FileUpload[];

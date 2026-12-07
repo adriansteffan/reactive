@@ -385,14 +385,14 @@ export const SettingsScreen = ({ experiment }: { experiment: Experiment<any> }) 
                 clipRule='evenodd'
               />
             </svg>
-            Add Parameter
+            Add parameter
           </button>
         }
       >
         <div className='px-6 py-5'>
           {customParams.length === 0 ? (
             <p className='text-sm text-neutral-500'>
-              No custom parameters added. Click "Add Parameter" to create one.
+              No custom parameters added. Click "Add parameter" to create one.
             </p>
           ) : (
             <div>
@@ -507,7 +507,7 @@ export const SettingsScreen = ({ experiment }: { experiment: Experiment<any> }) 
           <div className='flex items-center'>
             <Switch on={useBase64} onClick={() => setUseBase64((prev) => !prev)} />
             <span className='ml-2 text-sm text-neutral-600'>
-              {useBase64 ? 'Base64 Encoded' : 'Plain Parameters'}
+              {useBase64 ? 'Base64 encoded' : 'Plain parameters'}
             </span>
           </div>
         }

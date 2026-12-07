@@ -123,7 +123,7 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
   showStop = true,
   showVisualizer = true,
   showDiscard = true,
-  discardButtonText = 'New Recording',
+  discardButtonText = 'New recording',
   silenceWarningMs,
   silenceWarningContent = "We can't hear you — please speak up",
   onRecordingStart,
@@ -315,7 +315,7 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
         <button
           onClick={startRecording}
           className={`${btnBase} ${th.buttonBg}`}
-          aria-label='Start Recording'
+          aria-label='Start recording'
         >
           <MicrophoneIcon className={`w-6 h-6 ${th.buttonText}`} />
         </button>
@@ -328,7 +328,7 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
             <button
               onClick={isPaused ? resumeRecording : pauseRecording}
               className={`${btnBase} ${th.buttonBg}`}
-              aria-label={isPaused ? 'Resume Recording' : 'Pause Recording'}
+              aria-label={isPaused ? 'Resume recording' : 'Pause recording'}
             >
               {isPaused ? (
                 <MicrophoneIcon className={`w-6 h-6 ${th.buttonText}`} />
@@ -341,7 +341,7 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
             <button
               onClick={stopRecording}
               className={`${btnBase} bg-red-500 text-white`}
-              aria-label='Stop Recording'
+              aria-label='Stop recording'
             >
               <StopIcon className='w-6 h-6' />
             </button>
@@ -350,7 +350,7 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
             <button
               onClick={discardWhileRecording}
               className={`${btnBase} ${th.buttonBg}`}
-              aria-label='Discard Recording'
+              aria-label='Discard recording'
             >
               <TrashIcon className={`w-6 h-6 ${th.buttonText}`} />
             </button>

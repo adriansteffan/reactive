@@ -14,7 +14,7 @@ function RequestFilePermission({
       <p>If there is no popup, go to "Settings" {">"} "Apps" {">"} "Name of the App" {">"} "Permissions" {">"} "Storage" {">"} "Allow"</p>
     </>
   ),
-  buttonText = 'Try Again',
+  buttonText = 'Try again',
 }: BaseComponentProps & {
   /** Shown when the app may not save files. */
   content?: ReactNode;

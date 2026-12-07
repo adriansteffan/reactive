@@ -881,8 +881,8 @@ defineComponent({
 | `generateFiles` | `({ sessionId, data, store }) => FileUpload[]` | — | Produce custom files alongside auto-generated CSVs |
 | `uploadRaw` | `boolean` | `true` | Include the raw JSON of all the data |
 | `autoUpload` | `boolean` | `true` | Upload as soon as the screen appears; `false` shows a submit button first |
-| `buttonText` | `string` | `'Submit Data'` | The submit button, with `autoUpload: false` |
-| `retryButtonText` | `string` | `'Try Again'` | The button shown after a failed upload |
+| `buttonText` | `string` | `'Submit data'` | The submit button, with `autoUpload: false` |
+| `retryButtonText` | `string` | `'Try again'` | The button shown after a failed upload |
 | `parentFolder` | `string` | — | A folder for the session's folder to go into, on the server (`data/<parentFolder>/<sessionId>`) and in the apps |
 
 ### Metadata

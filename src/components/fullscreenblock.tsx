@@ -104,10 +104,10 @@ function EnterFullscreen({
         <div className='flex flex-col items-center'>
           {failed && error}
           {!!content && content}
-          {!content && <p className=''>Please click the Button below to enter Fullscreen mode.</p>}
+          {!content && <p className=''>Please click the button below to enter fullscreen mode.</p>}
         </div>
       }
-      buttonText={buttonText ?? 'Enter Fullscreen Mode'}
+      buttonText={buttonText ?? 'Enter fullscreen mode'}
       next={handleEnterFullscreenClick}
     />
   );

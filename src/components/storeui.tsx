@@ -107,7 +107,7 @@ function StoreUI({
   store,
   content = <h1>Settings</h1>,
   fields: declaredFields,
-  buttonText = 'Save Configuration',
+  buttonText = 'Save configuration',
 }: StoreUIProps) {
   // The fields that the store allows are a few of these; the component handles every kind
   const fields: readonly FieldConfig[] = declaredFields;

@@ -12,6 +12,7 @@ import { type Store } from '../core/store';
 import { defineComponent } from '../core/component';
 import { uniform } from '../utils/distributions';
 import { useTheme, t } from '../runner/theme';
+import { useFinishRecordings } from '../runner/recording';
 
 interface UploadPayload {
   sessionId: string;
@@ -99,6 +100,7 @@ function Upload({
 
   const { upload: shouldUpload, download: shouldDownload } = useParams(params);
   const { components } = useContext(CompiledTimelineContext);
+  const finishRecordings = useFinishRecordings();
 
   const handleUpload = useCallback(async () => {
     setUploadState('uploading');
@@ -111,9 +113,11 @@ function Upload({
 
     const sessionIdUpload = sessionId ?? store.__uploadId ?? uuidv4();
 
+    // The microphone's recordings end here, and their last files join the upload
+    const recordings = await finishRecordings();
     const files = buildUploadFiles({
       sessionId: sessionIdUpload,
-      data,
+      data: recordings.length > 0 ? { ...data, recordings } : data,
       store,
       components,
       generateFiles,
@@ -169,6 +173,7 @@ function Upload({
     components,
     sessionData,
     parentFolder,
+    finishRecordings,
   ]);
 
   useEffect(() => {

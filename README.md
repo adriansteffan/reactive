@@ -39,7 +39,7 @@ export default defineExperiment({
 });
 ```
 
-`config` sets `showProgressBar`, the `theme`: `'light'` (the default), `'dark'`, or `'dark-plain'`, a dark theme without the background pattern, and `tryParamCombinations` (see [Settings page](#settings-page)). The other fields of `defineExperiment` are `params` (below) and `simulation` (see [Simulation](#simulation)).
+`config` sets `showProgressBar`, the `theme`: `'light'` (the default), `'dark'`, or `'dark-plain'`, a dark theme without the background pattern, `tryParamCombinations` (see [Settings page](#settings-page)), and `recording` (see [Recording](#recording)). The other fields of `defineExperiment` are `params` (below) and `simulation` (see [Simulation](#simulation)).
 
 Premade components available so far:
 
@@ -101,6 +101,7 @@ Text.trial('instructions').metadata(isPractice ? { practice: true } : undefined)
 | `.session(enabled)` | Puts this trial's columns in the session CSV, or keeps them out with `false`, whatever its component does (see [Session columns](#session-columns)) |
 | `.simulators(simulators)` | Replaces some of the component's simulators (see [Simulation](#simulation)) |
 | `.collectRefreshRate(enabled?)` | Measures the screen's refresh rate while the trial runs, for later canvas trials |
+| `.record(enabled?)` | Records the microphone while the trial runs (see [Recording](#recording)) |
 | `.hideParams(names \| true)` | Hides the component's params from the settings page; the names must be the component's params |
 
 Times are in milliseconds everywhere, in props as in the recorded data, and their names end in `Ms`: `durationMs`, `reactionTimeMs`, and each row's `startMs` and `endMs`.
@@ -524,7 +525,7 @@ Edits to the experiment or to its components keep the participant where they are
 
 ### Settings page
 
-`/settings` builds a link for a run. It lists the experiment's params, its conditions first, the general settings (`dev`), and custom params, which are recorded as text, in `url_` columns. Below them come the trials, which follow the params entered above, and the settings of the components in the selected trials, by component. When `timeline` is a function, a param drawn at random or computed for each participant can change both. The page builds the timeline with every combination of the values of the params left unset, and shows the trials and settings once the params that change them are set. A param without `values` cannot be tried, so it always has to be set. With more than 1,000 combinations, which would freeze the page for seconds, it tries none, and every such param has to be set until fewer combinations are left; `config: { tryParamCombinations: false }` never tries them. What was unchecked or entered there stays in the link when such a param is cleared again. The trials inside an `ifBlock` or `whileBlock` are listed under it, and unchecking a block unchecks all of them. The checked trials run, as does any trial that other param values add; the link lists the unchecked ones in `?excludeSubset=`, each by its name, or without one by its position (`4.2` for the second item of the fourth entry). A block whose items are all unchecked is left out with them. The settings follow which trials are checked, as they would in the run, so unchecking a trial drops the settings of components that only it uses.
+`/settings` builds a link for a run. It lists the experiment's params, its conditions first, the general settings (`dev`, and `record` in an experiment that uses the microphone), and custom params, which are recorded as text, in `url_` columns. Below them come the trials, which follow the params entered above, and the settings of the components in the selected trials, by component. When `timeline` is a function, a param drawn at random or computed for each participant can change both. The page builds the timeline with every combination of the values of the params left unset, and shows the trials and settings once the params that change them are set. A param without `values` cannot be tried, so it always has to be set. With more than 1,000 combinations, which would freeze the page for seconds, it tries none, and every such param has to be set until fewer combinations are left; `config: { tryParamCombinations: false }` never tries them. What was unchecked or entered there stays in the link when such a param is cleared again. The trials inside an `ifBlock` or `whileBlock` are listed under it, and unchecking a block unchecks all of them. The checked trials run, as does any trial that other param values add; the link lists the unchecked ones in `?excludeSubset=`, each by its name, or without one by its position (`4.2` for the second item of the fourth entry). A block whose items are all unchecked is left out with them. The settings follow which trials are checked, as they would in the run, so unchecking a trial drops the settings of components that only it uses.
 
 ### Dev panel
 
@@ -652,7 +653,7 @@ export default defineComponent({
 });
 ```
 
-A simulate function receives the trial's `props`, the `participant` and the `simulators`, along with the timeline context (`data` and `store`), so a simulation can depend on earlier answers, read with `getAll` and `getLatest`. It passes each simulator only what the participant can perceive, and awaits it, since a replacement may be async. `SimulatorArgs` declares the stimulus, which the types then check in the simulate function and in replacements; a simulator that does not declare its stimulus takes any. When it calls several simulators in a row, it passes each one the participant the previous one returned (`participant = result.participant ?? participant`), and returns the last one as its `participant`.
+A simulate function receives the trial's `props`, the `participant` and the `simulators`, along with the timeline context (`data` and `store`), so a simulation can depend on earlier answers, read with `getAll` and `getLatest`. It also receives `startMs`, when its trial starts: any time it records within the trial counts from there, so that simulated rows share one clock, as real ones do. It passes each simulator only what the participant can perceive, and awaits it, since a replacement may be async. `SimulatorArgs` declares the stimulus, which the types then check in the simulate function and in replacements; a simulator that does not declare its stimulus takes any. When it calls several simulators in a row, it passes each one the participant the previous one returned (`participant = result.participant ?? participant`), and returns the last one as its `participant`.
 
 A component that records nothing, such as a screen of instructions, can use `simulate: noopSimulate`, which moves on at once.
 
@@ -734,7 +735,7 @@ createParticipants: () => {
 | StoreUI | *(none)* | | | Uses field default values |
 | CheckDevice | *(none)* | | | Returns simulated device info |
 | Preload | *(none)* | | | Ends at once, having waited 0 ms, with no failed images |
-| VoiceRecording | `respondTTS`, `respondBase64` | `content` | the text to speak, or the audio as base64 | Platform TTS with default text; falls back to dummy sine tone |
+| VoiceRecording | `respondTTS`, `respondBase64` | `content` | the text to speak, or the audio as base64 | Speaks a default sentence with the platform's TTS, which needs `say` or `espeak` and `ffmpeg`, and stops with an error without them; a trial that sets `respondTTS` to `undefined` gets `respondBase64`'s audio instead, by default a short sine tone |
 | fullscreenBlock's screen, MicrophoneCheck, ProlificEnding, RequestFilePermission | *(none)* | | | No-op, advances immediately |
 
 
@@ -775,10 +776,11 @@ Upload.trial('upload')
 ### Output files
 
 For a session `abc123`, the Upload component produces:
-- `abc123.raw.json` — all the data, as `{ "session": …, "trials": [ … ] }`, with recordings replaced by the names of their files
+- `abc123.raw.json` — all the data, as `{ "session": …, "trials": [ … ], "recordings": [ … ] }`, with recordings replaced by the names of their files
 - `session.abc123.{timestamp}.csv` — one row with `sessionId`, `userAgent`, `buildSeed`, the params, URL params that nothing declares (`url_…`), the Upload's `sessionData` (`session_…`), and all session-level trial data namespaced by trial name (e.g. `nickname_value`, `devicecheck_browser`)
 - `canvas.abc123.{timestamp}.csv` — multi-row CSV from CanvasBlock trials
 - One CSV per additional group (text, storeui, or any custom group)
+- `recordings.abc123.{timestamp}.csv` and the recordings' WAV files, if the experiment records the microphone (see [Recording](#recording))
 
 ### Per-trial CSV files
 
@@ -1046,17 +1048,80 @@ Boundaries can also collapse during viewing via `stimulusCollapse: { rate, delay
 The RDK component uses this as its default simulator with parameters from Ratcliff & McKoon (2008), converted to ms time steps.
 
 
-## Voice Recording
+## Recording
 
 ### MicrophoneCheck
 
-Place early in your timeline to let participants select and test their microphone:
+Place it before anything that records, to let participants select and test their microphone:
 
 ```tsx
 MicrophoneCheck.trial()
 ```
 
-The selected device ID is stored automatically and used by all subsequent recording components. A recording component of your own reads it with `useAudioDeviceId()`.
+Its button opens the chosen microphone for the rest of the experiment, which browsers only allow after a click, and Upload closes it again. The browser shows that the microphone is in use all the while, which the consent text should mention. The button waits a moment until the audio has started; if the microphone cannot be opened, `errorContent` says so, and the participant can try again. A recording component of your own reads the chosen device with `useAudioDeviceId()`.
+
+### Recording speech
+
+The microphone can be recorded across several trials, during one trial, or in pieces of a trial:
+
+```tsx
+recordingBlock('discussion', [intro, whileBlock(moreRounds, [round])]),
+Text.trial('story', { content: <p>Tell a story.</p> }).record(),
+```
+
+`recordingBlock` records while the run is inside it, from the start of its first trial until the run leaves it, at its end or through a jump. Each pass through the block, as in a loop, is a recording of its own. `.record()` records its trial, named after it, or after its component when it has no name. A component records pieces of its trial with `useRecording`:
+
+```tsx
+const recording = useRecording();
+const round = recording.start('round_3');
+// …
+round.stop();
+```
+
+A piece runs until its `stop`, or until its trial ends. Starting a recording that runs changes nothing, so an effect that React runs twice in development starts it once, and starting one again after it stopped records its next file.
+
+A recording needs a MicrophoneCheck before it, which is checked when the experiment loads. Its name is part of its file names, so it cannot hold a `/`, two recordings of the timeline with the same name cannot run at once, and a piece cannot share its name with a recording of the timeline that started in its trial.
+
+To try an experiment without a microphone, turn off the general setting `record` on the settings page, or add `?record=false` to the link. MicrophoneCheck then ends at once without opening the microphone, and the recordings record nothing. Like every param, `record` goes into the session CSV.
+
+### Files and timing
+
+Each file is a 16-bit mono WAV, `audio_<name>_<trialNumber>_part<n>.wav`, named after the trial during which its recording started. It goes to the server in the background as soon as it ends, and Upload sends any the server has not confirmed. `recordings.<session>.<timestamp>.csv` lists the files:
+
+| Column | Description |
+|---|---|
+| `recording`, `trialNumber` | The recording's name and the trial during which it started |
+| `part` | Which of the recording's files this is, from 1 |
+| `file` | The file's name |
+| `startMs`, `endMs` | When the file's first sample was recorded and when its last one ended |
+
+`startMs` and `endMs` are on the clock of the trials' rows, so an event at `trial_startMs`, or at any time a component records, lies `eventMs - startMs` milliseconds into the file that covers it; the file's samples are spread evenly from `startMs` to `endMs`. These times hold to about a millisecond. They cannot include the time sound takes from the microphone into the browser, a few to tens of milliseconds and more over Bluetooth, which delays every sound of a session by about the same amount.
+
+A CanvasBlock's slides take no recordingBlock. To get what was said during each slide, record the CanvasBlock's trial, with `.record()` or a recordingBlock around it, and cut the recording at the slides' `startMs` and `endMs`, which are on the same clock.
+
+| `config.recording` | Description |
+|---|---|
+| `sampleRate` | Samples per second, 16000 by default, which speech recognition uses: about 2 MB a minute, or 5.3 MB at 44100 |
+| `partMs` | Sends a recording in files of at most this length while it runs, instead of in one file once it ends |
+| `keepMicrophone` | Covers the trial when the microphone fails, until the participant's click gets it back: `true`, or `{ content, buttonText }` |
+| `showIndicator` | Shows a small red dot in the top-right corner while a recording runs |
+
+A recording in one file holds its audio in memory until it ends, and is lost if the tab closes first. Uploads are base64, so a single file also has to fit the server's request size limit, 256 MB in the template's `server.ts`: about an hour and a half at 16 kHz, and half an hour at 44.1 kHz. Set `partMs` for long recordings.
+
+When the microphone fails, for example when it is unplugged, the running files end, and each recording goes on in a new file once the microphone works again, so the gap shows between the files. The experiment tries to get the microphone back at once, and then at every click and key press. With `keepMicrophone`, a screen covers the trial instead, until the participant's click gets it back; as with the fullscreen overlay, the trial keeps running underneath.
+
+A simulated run lists the recordings' files at the times of its trials. What a simulated participant says in a recording comes from its `simulate`. Once the recording has ended, it receives the `participant`, the rows of the `trials` the recording covered, and its `startMs` and `endMs`, and returns what is said when, on the clock of the rows:
+
+```tsx
+recordingBlock('discussion', items, {
+  simulate: async ({ participant, trials }) => [
+    { startMs: trials[0].startMs + 500, text: await invokeLLM(config, `You are ${participant.age} years old. …`) },
+  ],
+}),
+Text.trial('story', { … }).record({ simulate: tellStory }),
+```
+
+The simulation speaks the text with the platform's TTS, as VoiceRecording's simulation does, which needs `say` or `espeak` and `ffmpeg`. The speech goes into otherwise silent files, which are uploaded like real ones and can be transcribed. A recording without `simulate` has rows but no audio. A component's simulation reports the pieces it records as `recordings: [{ name, startMs, endMs, speech }]`, at times that count from the `startMs` it receives, with `speech` in the same form. It can take the text from a simulator of its own, which a trial can replace with `.simulators()`.
 
 ### VoiceRecording
 
@@ -1091,9 +1156,9 @@ When `minDurationMs` is set, only pause and discard buttons are shown. When not 
 | `eagerUpload` | `true` | Upload audio immediately after recording |
 | `animate` | `false` | Fade-in animation |
 
-Audio recordings are automatically extracted as separate `.webm` files during upload and eagerly uploaded to reduce final upload size. Each file is named after its trial's name and number (`audio_story_4.webm`), and the trial's row records the name as `audioFile`.
+Audio recordings are automatically extracted as separate `.webm` files during upload and eagerly uploaded to reduce final upload size. Each file is named after its trial's name and number (`audio_story_4.webm`), and the trial's row records the name as `audioFile`. Once MicrophoneCheck has opened the microphone, VoiceRecording and the Quest voice question record from it instead of opening it a second time, which on iOS can silence the first.
 
-To transcribe the recordings with Whisper in Docker, add the transcription setup to the project with `bunx @adriansteffan/reactive add transcription`; the project's README explains how to run it.
+To transcribe the recordings with Whisper in Docker, add the transcription setup to the project with `bunx @adriansteffan/reactive add transcription`; the project's README explains how to run it. It transcribes each recording of the microphone in one piece, and lists its words with their times on the trials' clock, so that the words of a trial, or of a round within it, are those between its `startMs` and `endMs`.
 
 
 ## LLM Integration

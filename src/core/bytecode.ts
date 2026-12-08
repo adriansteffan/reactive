@@ -1,4 +1,5 @@
 import { freezeInDevelopment } from './development';
+import type { SpeechSimulator } from './recordings';
 import type { Store } from './store';
 import type { TimelineContext } from './timeline';
 
@@ -13,7 +14,8 @@ export type BlockSpec =
   | { kind: 'updateStore'; update: (context: TimelineContext) => Record<string, any> }
   | { kind: 'marker'; id: string }
   | { kind: 'ifGoto'; cond: Condition; marker: string }
-  | { kind: 'fullscreen'; items: readonly unknown[] };
+  | { kind: 'fullscreen'; items: readonly unknown[] }
+  | { kind: 'recording'; name: string; items: readonly unknown[]; simulate?: SpeechSimulator };
 
 export function isBlock(item: unknown): item is { [BLOCK]: BlockSpec } {
   return typeof item === 'object' && item !== null && BLOCK in item;
@@ -25,7 +27,9 @@ type Instruction<Content> =
   | { type: 'Goto'; marker: string }
   | { type: 'IfGoto'; cond: Condition; marker: string }
   | { type: 'UnlessGoto'; cond: Condition; marker: string }
-  | { type: 'UpdateStore'; update: (context: TimelineContext) => Record<string, any> };
+  | { type: 'UpdateStore'; update: (context: TimelineContext) => Record<string, any> }
+  // Passed on the way into a recordingBlock, which starts a new recording of it
+  | { type: 'EnterRecording'; span: number };
 
 /** A compiled timeline: instructions over content of type `Content`. */
 export interface Bytecode<Content> {
@@ -33,6 +37,8 @@ export interface Bytecode<Content> {
   markers: Record<string, number>;
   /** The spans of instructions that run in fullscreen, each from its first to just after its last. */
   fullscreen: [number, number][];
+  /** The spans of the recordingBlocks, each from its EnterRecording to just after its last instruction. */
+  recordings: { name: string; start: number; end: number; simulate?: SpeechSimulator }[];
 }
 
 // The if-branches an item sits in, from the outside in
@@ -49,6 +55,7 @@ export function compileTimeline<Content>(
   const instructions: Instruction<Content>[] = [];
   const markers: Record<string, number> = {};
   const fullscreen: [number, number][] = [];
+  const recordings: Bytecode<Content>['recordings'] = [];
   const gotoTargets: string[] = [];
   let blockCount = 0;
 
@@ -99,6 +106,14 @@ export function compileTimeline<Content>(
           fullscreen.push([start, instructions.length]);
           break;
         }
+        case 'recording': {
+          const span = { name: block.name, start: instructions.length, end: 0, simulate: block.simulate };
+          instructions.push({ type: 'EnterRecording', span: recordings.length });
+          recordings.push(span);
+          emit(block.items, branch);
+          span.end = instructions.length;
+          break;
+        }
         case 'while': {
           const start = `while_start_${id}`;
           const end = `while_end_${id}`;
@@ -121,7 +136,7 @@ export function compileTimeline<Content>(
     }
   }
 
-  return { instructions, markers, fullscreen };
+  return { instructions, markers, fullscreen, recordings };
 }
 
 // No timeline runs this many steps of control flow between two trials or slides unless it loops forever
@@ -133,17 +148,18 @@ const repeated = (marker: string) =>
 
 /**
  * Runs control flow from `fromPointer` on. Returns the pointer of the next content instruction,
- * or the length of the bytecode once the timeline is finished, and the store as the store
- * updates on the way left it.
+ * or the length of the bytecode once the timeline is finished, the store as the store updates on
+ * the way left it, and the recordingBlocks entered on the way, by their spans.
  */
 export function advanceToNextContent<Content>(
   bytecode: Bytecode<Content>,
   fromPointer: number,
   fromStore: Store,
   contextFor: (store: Store) => TimelineContext,
-): { pointer: number; store: Store } {
+): { pointer: number; store: Store; entered: number[] } {
   let pointer = fromPointer;
   let store = fromStore;
+  const entered: number[] = [];
   let steps = 0;
   let loop = '';
   while (pointer < bytecode.instructions.length) {
@@ -163,6 +179,9 @@ export function advanceToNextContent<Content>(
       pointer = instruction.cond(contextFor(store)) ? bytecode.markers[instruction.marker] : pointer + 1;
     } else if (instruction.type === 'UnlessGoto') {
       pointer = instruction.cond(contextFor(store)) ? pointer + 1 : bytecode.markers[instruction.marker];
+    } else if (instruction.type === 'EnterRecording') {
+      entered.push(instruction.span);
+      pointer++;
     } else {
       const updates = instruction.update(contextFor(store));
       if (typeof updates === 'object' && updates !== null) {
@@ -174,5 +193,5 @@ export function advanceToNextContent<Content>(
     }
     if (pointer <= from && 'marker' in instruction) loop = repeated(instruction.marker);
   }
-  return { pointer, store };
+  return { pointer, store, entered };
 }

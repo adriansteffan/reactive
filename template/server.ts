@@ -18,6 +18,8 @@ export const api = {
 if (import.meta.main) {
   const server = Bun.serve({
     port: PORT,
+    // Uploads carry audio as base64 in one request, which can pass Bun's default of 128 MB
+    maxRequestBodySize: 256 * 1024 * 1024,
     routes: { ...api, '/': index, '/settings': index },
     // Anything else is served from public/
     async fetch(req) {

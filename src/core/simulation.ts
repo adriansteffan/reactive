@@ -3,6 +3,7 @@ import { alphanumericId, prolificId } from '../utils/ids';
 import { setBackendUrl } from './backend';
 import type { ParticipantState, SimulateResult, SimulatorArgs } from './component';
 import { createRunState, type Experiment, respond, startRun, trialAt } from './experiment';
+import { simulateRecordings } from './recordings';
 import { createExperimentData, type ExperimentData } from './rows';
 import { createTimelineContext } from './timeline';
 
@@ -28,6 +29,7 @@ export async function simulateParticipant(
   const url = { ...(compiled.components.has('ProlificEnding') ? prolificIds : {}), ...participant.urlParams };
   let state = createRunState(compiled, createExperimentData({ userAgent: 'simulated', url, run }), {});
   let currentTime = 0;
+  const recordings = simulateRecordings(experiment.config?.recording, run.params.record !== false);
 
   let content = trialAt(compiled, state.pointer);
   while (content) {
@@ -46,11 +48,13 @@ export async function simulateParticipant(
         replacement && ((args: SimulatorArgs) => replacement(args, defaultSimulators?.[key])),
       ]),
     );
+    const startMs = currentTime;
     let result: SimulateResult;
     try {
       result = await simulate({
         ...createTimelineContext(state.data, state.store),
         props: state.props,
+        startMs,
         participant: current,
         initialParticipant,
         simulators: { ...defaultSimulators, ...replacements },
@@ -61,7 +65,6 @@ export async function simulateParticipant(
     }
     current = result.participant ?? current;
 
-    const startMs = currentTime;
     currentTime += result.durationMs ?? 0;
     state = respond(compiled, state, {
       recorded: result.recorded,
@@ -69,6 +72,7 @@ export async function simulateParticipant(
       startMs,
       endMs: currentTime,
     });
+    state = await recordings.afterTrial(state, { pieces: result.recordings, participant: current, atMs: currentTime });
     content = trialAt(compiled, state.pointer);
   }
 

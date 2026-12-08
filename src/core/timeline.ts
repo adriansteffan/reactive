@@ -14,6 +14,7 @@ import type {
 } from './component';
 import { isReservedTrialName, type ReservedTrialName, sessionPrefixes } from './columns';
 import { type TrialCsv, trialCsv } from './files';
+import type { RecordingOptions } from './recordings';
 import type { ExperimentData } from './rows';
 import type { SlideData, SlideTimeline } from './slides';
 import type { Store, StoreUpdate } from './store';
@@ -52,6 +53,7 @@ interface TrialSpec {
   csv?: TrialCsv;
   session?: boolean;
   collectRefreshRate?: boolean;
+  record?: false | RecordingOptions;
   hideParams?: readonly string[] | boolean;
   simulators?: Record<string, SimulatorReplacement>;
 }
@@ -87,6 +89,11 @@ export interface Trial<C = any, D = any, H extends string = string> {
   session(enabled: (RecordedOf<C> extends readonly unknown[] ? false : boolean) | undefined): Trial<C, D, H>;
   /** Measures the screen's refresh rate while this trial runs and stores it for later canvas trials. */
   collectRefreshRate(enabled?: boolean): Trial<C, D, H>;
+  /**
+   * Records the microphone while this trial runs, named after the trial, or its component without a
+   * name: with `true` or nothing, or with options, such as what a simulated participant says.
+   */
+  record(options?: boolean | RecordingOptions): Trial<C, D, H>;
   /** Hides the component's params from the settings screen: all of them, or the ones named. */
   hideParams(params: readonly H[] | boolean | undefined): Trial<C, D, H>;
   /** Replaces some of the component's simulators for this trial, each with one that returns what it returns. */
@@ -121,6 +128,11 @@ const trialMethods = {
   collectRefreshRate(this: Trial, ...args: [boolean?]) {
     if (args.length === 0) return withSpec(this, { collectRefreshRate: true });
     return args[0] === undefined ? this : withSpec(this, { collectRefreshRate: args[0] });
+  },
+  record(this: Trial, ...args: [(boolean | RecordingOptions)?]) {
+    if (args.length === 0) return withSpec(this, { record: {} });
+    const [options] = args;
+    return options === undefined ? this : withSpec(this, { record: options === true ? {} : options });
   },
   hideParams(this: Trial, hideParams: readonly string[] | boolean | undefined) {
     return hideParams === undefined ? this : withSpec(this, { hideParams });
@@ -212,6 +224,14 @@ export function fullscreenSpan(items: Timeline): Block<'trials'> {
   return block({ kind: 'fullscreen', items }) as Block<'trials'>;
 }
 
+/**
+ * Records the microphone while the run is inside the items, also after a jump into them. Each pass
+ * through the block is a recording of its own, named `name` and numbered by the trial it started in.
+ */
+export function recordingBlock(name: string, items: Timeline, options: RecordingOptions = {}): Block<'trials'> {
+  return block({ kind: 'recording', name, items, simulate: options.simulate }) as Block<'trials'>;
+}
+
 /** Merges the returned values into the store. */
 export function updateStore(update: (context: TimelineContext) => StoreUpdate): Block {
   return block({ kind: 'updateStore', update });
@@ -234,6 +254,7 @@ const blockNames: Record<BlockSpec['kind'], string> = {
   marker: 'marker',
   ifGoto: 'ifGoto',
   fullscreen: 'fullscreenBlock',
+  recording: 'recordingBlock',
 };
 
 /** The items of a list, with nested lists flattened and `false`, `null` and `undefined` skipped. */
@@ -249,7 +270,7 @@ function blockItems(spec: BlockSpec): { item: unknown; arm?: 'else' }[] {
     return [...itemsOf(spec.items).map((item) => ({ item })), ...itemsOf(spec.else ?? []).map((item) => ({ item, arm: 'else' as const }))];
   }
   if (spec.kind === 'while') return itemsOf(spec.body).map((item) => ({ item }));
-  return spec.kind === 'fullscreen' ? itemsOf(spec.items).map((item) => ({ item })) : [];
+  return spec.kind === 'fullscreen' || spec.kind === 'recording' ? itemsOf(spec.items).map((item) => ({ item })) : [];
 }
 
 /** A trial or block as the settings screen lists it, with the items of a block. */
@@ -260,7 +281,7 @@ export interface EntryInfo {
   id: string;
   /** The component of a trial, or the kind of a block. */
   type: string;
-  /** A trial's name, or a marker's id. */
+  /** A trial's name, a marker's id, or a recordingBlock's name. */
   name?: string;
   /** Set for the items of an ifBlock's else arm. */
   arm?: 'else';
@@ -277,7 +298,12 @@ function describe(item: unknown, position: string, arm?: 'else'): EntryInfo {
   const spec = item[BLOCK];
   if (spec.kind === 'marker') return { ...at, type: 'marker', name: spec.id };
   const children = blockItems(spec).map((child, i) => describe(child.item, `${position}.${i + 1}`, child.arm));
-  return { ...at, type: blockNames[spec.kind], ...(children.length > 0 ? { children } : {}) };
+  return {
+    ...at,
+    type: blockNames[spec.kind],
+    ...(spec.kind === 'recording' ? { name: spec.name } : {}),
+    ...(children.length > 0 ? { children } : {}),
+  };
 }
 
 /** The timeline's entries as the settings screen lists them, with the items of blocks under them. */
@@ -303,14 +329,14 @@ export function excludeEntries(timeline: Timeline, excluded: ReadonlySet<string>
     if (excluded.has(position) || (name !== undefined && excluded.has(name))) return markersIn(item);
     if (!isBlock(item)) return [item];
     const spec = item[BLOCK];
-    if (spec.kind !== 'if' && spec.kind !== 'while' && spec.kind !== 'fullscreen') return [item];
+    if (spec.kind !== 'if' && spec.kind !== 'while' && spec.kind !== 'fullscreen' && spec.kind !== 'recording') return [item];
     const kept = blockItems(spec).map((child, i) => ({ ...child, kept: select(child.item, `${position}.${i + 1}`) }));
     if (kept.every((child) => child.kept.length === 1 && child.kept[0] === child.item)) return [item];
     const items = kept.flatMap((child) => child.kept);
     if (items.every((kept) => isBlock(kept) && kept[BLOCK].kind === 'marker')) return items;
     const arm = (which?: 'else') => kept.filter((child) => child.arm === which).flatMap((child) => child.kept);
     if (spec.kind === 'while') return [block({ ...spec, body: arm() })];
-    if (spec.kind === 'fullscreen') return [block({ ...spec, items: arm() })];
+    if (spec.kind === 'fullscreen' || spec.kind === 'recording') return [block({ ...spec, items: arm() })];
     return [block({ ...spec, items: arm(), ...(spec.else ? { else: arm('else') } : {}) })];
   };
   return itemsOf(timeline).flatMap((item, i) => select(item, `${i + 1}`)) as Timeline;

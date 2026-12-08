@@ -31,7 +31,7 @@ export const useAudioDeviceId = () => useContext(AudioDeviceContext);
 
 /** The compiled timeline of the run, whose components Upload builds the CSV files from. */
 export const CompiledTimelineContext = createContext<CompiledTimeline>({
-  bytecode: { instructions: [], markers: {}, fullscreen: [] },
+  bytecode: { instructions: [], markers: {}, fullscreen: [], recordings: [] },
   namedTrials: [],
   components: new Map(),
 });

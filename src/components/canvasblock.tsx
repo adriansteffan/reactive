@@ -168,11 +168,11 @@ export default defineComponent({
   component: CanvasBlock,
   // Every slide's row has metadata, if only empty, so the block's own always goes to slideblock_meta_ columns
   csv: { canvas: (item) => item.recorded.map((row) => ({ metadata: {}, ...row })) },
-  simulate: async ({ props, simulators, participant, data, store }) => {
+  simulate: async ({ props, simulators, participant, data, store, startMs }) => {
     const compiled = compileSlides(props.timeline);
     const context = { data, store, slides: [] };
     let run = startSlides(compiled, context);
-    let time = 0;
+    let time = startMs;
 
     while (run.slide) {
       const slide = run.slide;
@@ -202,7 +202,7 @@ export default defineComponent({
       time += durationMs;
     }
 
-    return { recorded: run.slides, participant, storeUpdates: run.store, durationMs: time };
+    return { recorded: run.slides, participant, storeUpdates: run.store, durationMs: time - startMs };
   },
   defaultSimulators: {
     // One of the slide's ways to respond, at random: a listed key, any key, a choice's key, or a click

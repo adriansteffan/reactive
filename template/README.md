@@ -149,13 +149,13 @@ bunx @adriansteffan/reactive add transcription
 
 which creates `transcription/` and the scripts below.
 
-### CPU (faster-whisper)
+### CPU
 
 ```
 bun run transcribe
 ```
 
-### GPU (qwen-asr, requires NVIDIA GPU)
+### GPU (requires an NVIDIA GPU)
 
 ```
 bun run transcribe:gpu
@@ -168,7 +168,7 @@ bun run transcribe -- --overwrite       # re-transcribe even if transcriptions.c
 bun run transcribe -- --model small     # use a different model
 ```
 
-Output: `transcriptions.<sessionId>.csv` in each session's data directory, wherever it is under `data/` or `data_download/`, with `filename,text` columns. The model is cached in a Docker volume, so it only downloads once.
+Output: `transcriptions.<sessionId>.csv` in each session's data directory, wherever it is under `data/` or `data_download/`, with `filename,text` columns. A recording of the microphone (see Recording in the reactive README) is transcribed in one piece, its files joined at their times, under the name of its files without the part (`audio_story_5`). `words.<sessionId>.csv` lists every word of these recordings with `recording,trialNumber,word,startMs,endMs`, on the clock of the trials' rows, so the words of any trial or round are those between its `startMs` and `endMs`. A second, small speech model places each word where it is spoken, since Whisper's own word times can be off by a second. The models are cached in a Docker volume, so they only download once.
 
 
 ## Extra components

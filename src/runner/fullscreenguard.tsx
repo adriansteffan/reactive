@@ -4,6 +4,9 @@ import { getNative } from '../core/platform';
 import { enterFullscreen, exitFullscreen, isFullscreen } from '../utils/fullscreen';
 import { hoverArea } from './theme';
 
+/** The button of the screens that ask the participant to fix fullscreen or the microphone. */
+export const guardButtonClass = `px-6 py-3 bg-white text-black text-sm font-bold border-2 border-black rounded-xl shadow-[2px_2px_0px_rgba(0,0,0,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none ${hoverArea} cursor-pointer`;
+
 const SetGuardContext = createContext<(config: FullscreenGuardConfig | null) => void>(() => {});
 
 /** Turns the fullscreen guard on with a config, or off with `null`. Unlike a store change, it takes effect at once. */
@@ -63,7 +66,6 @@ function GuardPrompt({ cfg }: { cfg: FullscreenGuardConfig }) {
     }
   };
   const buttonText = cfg.buttonText ?? 'Return to fullscreen';
-  const btnClass = `px-6 py-3 bg-white text-black text-sm font-bold border-2 border-black rounded-xl shadow-[2px_2px_0px_rgba(0,0,0,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none ${hoverArea} cursor-pointer`;
 
   if (cfg.mode === 'overlay') {
     return (
@@ -74,12 +76,12 @@ function GuardPrompt({ cfg }: { cfg: FullscreenGuardConfig }) {
             <p>This experiment requires fullscreen mode. Click the button below to continue.</p>
           </>
         )}
-        <button onClick={reenter} className={btnClass}>{buttonText}</button>
+        <button onClick={reenter} className={guardButtonClass}>{buttonText}</button>
       </div>
     );
   }
   return (
-    <button onClick={reenter} className={`fixed top-6 left-6 z-50 ${btnClass}`}>
+    <button onClick={reenter} className={`fixed top-6 left-6 z-50 ${guardButtonClass}`}>
       {buttonText}
     </button>
   );

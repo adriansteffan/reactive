@@ -75,6 +75,9 @@ export function trialCsv(type: string, own: readonly CsvTarget[], csv: TrialCsv 
       "A trial's .csv() cannot name a file 'session', which is the session CSV. To put the trial's columns in the session row, use .session(true).",
     );
   }
+  if (targets.some((target) => target.file === 'recordings')) {
+    throw new Error("A trial's .csv() cannot name a file 'recordings', which lists the files of the microphone's recordings.");
+  }
   return targets;
 }
 
@@ -155,6 +158,10 @@ function autoBuildCSVs(
     for (const [key, value] of Object.entries(fields)) row[`${prefix}_${responseColumn(key)}`] = value;
   }
   files.push({ filename: `session.${sessionId}.${Date.now()}.csv`, content: convertArrayOfObjectsToCSV([row]), encoding: 'utf8' });
+  if (data.recordings?.length) {
+    const rows = data.recordings.map((recording) => ({ ...recording }));
+    files.push({ filename: `recordings.${sessionId}.${Date.now()}.csv`, content: convertArrayOfObjectsToCSV(rows), encoding: 'utf8' });
+  }
 
   // All other groups: multi-row CSVs, through the flatteners or from what was recorded. Each row is
   // prepended with standard trial fields (prefixed trial_) and the trial's metadata (prefixed meta_).
@@ -205,6 +212,18 @@ const uploadedRecordings = new Map<string, string>();
 
 export function markRecordingUploaded(filename: string, data64: string) {
   uploadedRecordings.set(filename, data64);
+}
+
+// The files of the microphone's recordings that are in no trial's data and that the server has not
+// confirmed yet, which Upload sends
+const unsentRecordings = new Map<string, string>();
+
+export function holdRecording(filename: string, data64: string) {
+  unsentRecordings.set(filename, data64);
+}
+
+export function releaseRecording(filename: string) {
+  unsentRecordings.delete(filename);
 }
 
 // Scans trial data for audio recordings (type: 'audiorecording' with data64) and extracts them as
@@ -275,7 +294,14 @@ export function buildUploadFiles(config: {
   // Extract audio recordings as separate files before serialization
   const recordings = extractAudioRecordings(data.trials);
   files.push(...recordings.files);
-  const saved = { ...data, trials: recordings.trials };
+  for (const [filename, content] of unsentRecordings) files.push({ filename, content, encoding: 'base64' });
+  // A simulated run's recordings carry their audio until here
+  for (const { file, data64 } of data.recordings ?? []) if (data64) files.push({ filename: file, content: data64, encoding: 'base64' });
+  const saved = {
+    ...data,
+    trials: recordings.trials,
+    ...(data.recordings ? { recordings: data.recordings.map(({ data64: _data64, ...row }) => row) } : {}),
+  };
 
   if (uploadRaw) {
     files.push({

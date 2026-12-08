@@ -5,6 +5,7 @@ import { type ExperimentData, rowsOf } from './rows';
 import { report } from './development';
 import type { Store } from './store';
 import type { ReservedTrialName } from './columns';
+import type { Speech } from './recordings';
 import { type TimelineContext, type ContextArg, makeTrial, type Trial, type TrialName } from './timeline';
 
 export type ParticipantState = Record<string, any>;
@@ -78,11 +79,18 @@ export type SimulateResult<R = unknown> = {
   participant?: ParticipantState;
   durationMs?: number;
   storeUpdates?: Record<string, any>;
+  /**
+   * The recordings the component started with useRecording, at their times on the clock of the
+   * rows, with what the participant says in them. Without `speech`, a recording has rows but no audio.
+   */
+  recordings?: { name: string; startMs: number; endMs: number; speech?: Speech[] }[];
 };
 
 /** What a component's simulation receives: the context of the trial, plus its props, the participant and the simulators. */
 export type SimulateArgs<C = any, N extends string = string, S = {}> = TimelineContext & {
   props: OwnProps<C>;
+  /** When the trial starts, on the clock of the rows, which the times a simulation records within the trial count from. */
+  startMs: number;
   participant: ParticipantState;
   /** The participant as the simulation started it. */
   initialParticipant: ParticipantState;
@@ -206,6 +214,9 @@ export function defineComponent<
     throw new Error(
       `${name} cannot write a CSV file named 'session', which is the session CSV. To put its trials' columns in the session row, give it session: true.`,
     );
+  }
+  if (files.some((target) => target.file === 'recordings')) {
+    throw new Error(`${name} cannot write a CSV file named 'recordings', which lists the files of the microphone's recordings.`);
   }
   // A hot reload can run a definition again with the same function and name
   const previous = (component as { reactive?: ComponentInfo }).reactive;

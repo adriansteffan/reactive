@@ -14,6 +14,14 @@ import {
   type ParamValues,
   resolveParams,
 } from './params';
+import {
+  checkRecordings,
+  type RecordingConfig,
+  recordingParams,
+  runningRecordings,
+  type TimelineRecording,
+  usesMicrophone,
+} from './recordings';
 import { createTrialRow, type ExperimentData } from './rows';
 import type { RunSimulationConfig } from './simulation';
 import type { Store } from './store';
@@ -41,6 +49,8 @@ export interface ExperimentConfig {
    * 1,000 combinations are left. On by default.
    */
   tryParamCombinations?: boolean;
+  /** How the experiment records the microphone, from the MicrophoneCheck on. */
+  recording?: RecordingConfig;
 }
 
 export interface Experiment<Params extends Record<string, ParamSpec> = Record<string, ParamSpec>> {
@@ -141,8 +151,9 @@ function prepareRun(
   const components = componentParams(compiled);
   const own = experiment.params ?? {};
   // The library's params come first, which keeps the order of the CSV columns
+  const library = { ...libraryParams, ...(usesMicrophone(compiled) ? recordingParams : {}) };
   const settings = Object.fromEntries(
-    Object.entries({ ...libraryParams, ...components.specs }).filter(([name]) => !(name in own)),
+    Object.entries({ ...library, ...components.specs }).filter(([name]) => !(name in own)),
   );
   for (const name of Object.keys({ ...settings, ...own })) {
     if (isReservedParamName(name)) {
@@ -153,7 +164,11 @@ function prepareRun(
   }
   const params = { ...resolveParams(settings, { ...sources, previous: previous?.params }), ...experimentValues };
   const run: Run = { params, buildSeed, compiled, specs: { ...settings, ...own } };
-  return { run, entries, components, problems: checkTrials(compiled, params, isProduction()) };
+  const problems = [
+    ...checkTrials(compiled, params, isProduction()),
+    ...checkRecordings(compiled, experiment.config?.recording, params.record !== false),
+  ];
+  return { run, entries, components, library, problems };
 }
 
 /**
@@ -183,11 +198,11 @@ export function previewTimeline(
   url: Record<string, unknown>,
   defaults: Record<string, unknown>,
 ) {
-  const { entries, components, problems } = prepareRun(experiment, { url }, { params: defaults, buildSeed: 0 });
+  const { entries, components, library, problems } = prepareRun(experiment, { url }, { params: defaults, buildSeed: 0 });
   const { specs, owners, shown } = components;
   const own = experiment.params ?? {};
   const settings: Record<string, Record<string, ParamSpec>> = { General: {} };
-  for (const [name, spec] of Object.entries(libraryParams)) {
+  for (const [name, spec] of Object.entries(library)) {
     if (!(name in own)) settings.General[name] = spec;
   }
   for (const name of shown) {
@@ -255,6 +270,8 @@ export interface RunState {
   store: Store;
   /** The props of the trial on screen, resolved once when it started. */
   props: Record<string, any>;
+  /** The timeline's recordings that run during the trial on screen. */
+  recordings: TimelineRecording[];
 }
 
 /** The trial at `pointer`, or `undefined` once the run is finished. */
@@ -263,17 +280,26 @@ export function trialAt(compiled: CompiledTimeline, pointer: number): TrialConte
   return instruction?.type === 'ExecuteContent' ? instruction.content : undefined;
 }
 
-// Runs control flow from `from` up to the next trial and resolves that trial's props
-function advance(compiled: CompiledTimeline, data: ExperimentData, fromStore: Store, from: number): RunState {
+// Runs control flow from `from` up to the next trial, resolves that trial's props, and works out the
+// timeline's recordings that run during it
+function advance(
+  compiled: CompiledTimeline,
+  data: ExperimentData,
+  fromStore: Store,
+  from: number,
+  previous: TimelineRecording[],
+): RunState {
   const contextFor = (store: Store) => createTimelineContext(data, store);
-  const { pointer, store } = advanceToNextContent(compiled.bytecode, from, fromStore, contextFor);
+  const { pointer, store, entered } = advanceToNextContent(compiled.bytecode, from, fromStore, contextFor);
   const trial = trialAt(compiled, pointer);
-  return { pointer, data, store, props: trial ? resolve(trial.props, contextFor(store)) : {} };
+  if (!trial) return { pointer, data, store, props: {}, recordings: [] };
+  const recordings = runningRecordings(compiled, trial, { pointer, entered, trialNumber: data.trials.length + 1 }, previous);
+  return { pointer, data, store, props: resolve(trial.props, contextFor(store)), recordings };
 }
 
 /** The state a run starts in, with its first trial on screen. */
 export function createRunState(compiled: CompiledTimeline, data: ExperimentData, store: Store): RunState {
-  return advance(compiled, freezeInDevelopment(data), freezeInDevelopment(store), 0);
+  return advance(compiled, freezeInDevelopment(data), freezeInDevelopment(store), 0, []);
 }
 
 /**
@@ -299,7 +325,7 @@ export function respond(
     createTimelineContext(state.data, store),
   );
   const data = { ...state.data, trials: [...state.data.trials, row] };
-  return advance(compiled, freezeInDevelopment(data), store, state.pointer + 1);
+  return advance(compiled, freezeInDevelopment(data), store, state.pointer + 1, state.recordings);
 }
 
 /**
@@ -322,5 +348,5 @@ export function realign(previous: CompiledTimeline, compiled: CompiledTimeline, 
   const from = best !== -1 ? best : Math.min(state.pointer, instructions.length);
   // The edited timeline can name other trials, which getAll and getLatest check against
   const data = { ...state.data, session: { ...state.data.session, namedTrials: compiled.namedTrials } };
-  return advance(compiled, freezeInDevelopment(data), state.store, from);
+  return advance(compiled, freezeInDevelopment(data), state.store, from, state.recordings);
 }

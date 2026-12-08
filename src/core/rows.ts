@@ -1,5 +1,6 @@
 import type { Run } from './experiment';
 import type { TrialCsv } from './files';
+import type { RecordingRow } from './recordings';
 import { report } from './development';
 import { type ParamType, paramType } from './params';
 import { type TimelineContext, resolve, type TrialContent } from './timeline';
@@ -70,6 +71,8 @@ export interface ExperimentData {
   session: SessionData;
   /** A row for each trial that has ended, in the order the participant saw them, so `trials[i].trialNumber` is `i + 1`. */
   trials: TrialData[];
+  /** A row for each file of the microphone's recordings, which Upload adds once it has ended them. */
+  recordings?: RecordingRow[];
 }
 
 /** The data a session starts with: its params and how it was built, and no trials yet. */

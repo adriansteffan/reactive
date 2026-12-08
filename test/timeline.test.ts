@@ -915,6 +915,15 @@ describe('components', () => {
     expect(canvasSize('16:9', undefined, 900, 1600)).toEqual({ width: 900, height: 506 });
   });
 
+  test("a simulated CanvasBlock records its slides on the clock of the rows, from its trial's start", async () => {
+    const block = CanvasBlock.trial({ timeline: [{ draw: () => {}, displayDurationMs: 500 }] });
+    const rows = await run([block, block]);
+    expect(rows.map((row) => [row.startMs, row.recorded[0].startMs, row.recorded[0].endMs])).toEqual([
+      [0, 0, 500],
+      [500, 500, 1000],
+    ]);
+  });
+
   test('a slide function runs once per slide', async () => {
     let calls = 0;
     await run([CanvasBlock.trial({ timeline: [() => ({ draw: () => {}, displayDurationMs: ++calls })] })]);

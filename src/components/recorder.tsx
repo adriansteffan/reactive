@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle } f
 import { MicrophoneIcon, PauseIcon, StopIcon, TrashIcon } from './icons';
 import { hoverArea, useTheme, t } from '../runner/theme';
 import { useAudioDeviceId } from '../runner/contexts';
+import { useMicrophoneStream } from '../runner/recording';
 
 // An analyser of the stream's sound, with room for its samples, and a function that stops it
 function analyse(stream: MediaStream) {
@@ -134,6 +135,8 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
   const th = t(theme);
   const isDark = theme.startsWith('dark');
   const contextDeviceId = useAudioDeviceId();
+  // The experiment's open microphone, which a second stream could silence on iOS
+  const microphoneStream = useMicrophoneStream();
 
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -155,9 +158,11 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
     const recorder = mediaRecorderRef.current;
     if (recorder && (recorder.state === 'recording' || recorder.state === 'paused')) {
       recorder.stop();
-      recorder.stream.getTracks().forEach((track) => {
-        track.stop();
-      });
+      if (recorder.stream !== microphoneStream) {
+        recorder.stream.getTracks().forEach((track) => {
+          track.stop();
+        });
+      }
       setIsRecording(false);
       setIsPaused(false);
       clearTimer();
@@ -203,7 +208,7 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
           : true,
       };
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = microphoneStream ?? (await navigator.mediaDevices.getUserMedia(constraints));
 
       setAudioStream(stream);
       mediaRecorderRef.current = new MediaRecorder(stream);
@@ -281,9 +286,11 @@ export const Recorder = forwardRef<RecorderHandle, RecorderProps>(({
       chunksRef.current = [];
       recorder.onstop = null;
       recorder.stop();
-      recorder.stream.getTracks().forEach((track) => {
-        track.stop();
-      });
+      if (recorder.stream !== microphoneStream) {
+        recorder.stream.getTracks().forEach((track) => {
+          track.stop();
+        });
+      }
     }
     setIsRecording(false);
     setIsPaused(false);

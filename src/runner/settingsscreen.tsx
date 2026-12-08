@@ -359,7 +359,7 @@ export const SettingsScreen = ({ experiment }: { experiment: Experiment<any> }) 
       )}
 
       {generalFields.length > 0 && (
-        <Section title='General Settings' description='The settings that every experiment has.'>
+        <Section title='General Settings' description="The library's own settings.">
           <ul className='divide-y divide-neutral-200'>{generalFields.map(renderParamRow)}</ul>
         </Section>
       )}

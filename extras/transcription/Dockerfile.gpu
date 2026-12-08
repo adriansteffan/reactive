@@ -1,8 +1,9 @@
-FROM pytorch/pytorch:2.6.0-cuda12.6-cudnn9-runtime
+FROM nvidia/cuda:12.3.2-cudnn9-runtime-ubuntu22.04
 
-RUN pip install --no-cache-dir qwen-asr tqdm
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir faster-whisper
 
 WORKDIR /app
 COPY transcribe.py .
 
-ENTRYPOINT ["python", "transcribe.py"]
+ENTRYPOINT ["python3", "transcribe.py"]

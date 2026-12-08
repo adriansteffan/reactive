@@ -19,6 +19,7 @@ import { DevPanel } from './devpanel';
 import { ErrorBoundary } from './errorboundary';
 import { FullscreenGuard } from './fullscreenguard';
 import { ProgressBar } from './progressbar';
+import { RecordingProvider } from './recording';
 import { SettingsScreen } from './settingsscreen';
 import { ThemeContext } from './theme';
 
@@ -196,17 +197,26 @@ function Runner({ experiment, devDisabled }: { experiment: Experiment<any>; devD
       <AudioDeviceContext.Provider value={state.store.__audioInputId}>
         <ParamsProvider value={run.params}>
           <CompiledTimelineContext.Provider value={compiled}>
-            <div className='w-full h-full'>
-              <FullscreenGuard within={withinFullscreen}>
-                {experiment.config?.showProgressBar && (
-                  <ProgressBar progress={length > 0 ? state.pointer / length : 0} />
+            <RecordingProvider
+              off={run.params.record === false}
+              config={experiment.config?.recording}
+              uploadId={state.store.__uploadId}
+              trialNumber={trialNumber}
+              trialStart={trialStartRef}
+              recordings={state.recordings}
+            >
+              <div className='w-full h-full'>
+                <FullscreenGuard within={withinFullscreen}>
+                  {experiment.config?.showProgressBar && (
+                    <ProgressBar progress={length > 0 ? state.pointer / length : 0} />
+                  )}
+                  {componentToRender}
+                </FullscreenGuard>
+                {!devDisabled && run.params.dev === true && (
+                  <DevPanel content={content} props={state.props} store={state.store} data={state.data} />
                 )}
-                {componentToRender}
-              </FullscreenGuard>
-              {!devDisabled && run.params.dev === true && (
-                <DevPanel content={content} props={state.props} store={state.store} data={state.data} />
-              )}
-            </div>
+              </div>
+            </RecordingProvider>
           </CompiledTimelineContext.Provider>
         </ParamsProvider>
       </AudioDeviceContext.Provider>

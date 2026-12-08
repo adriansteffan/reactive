@@ -5,6 +5,7 @@ import { noopSimulate } from '../core/simulation';
 import { defineComponent } from '../core/component';
 import { BaseComponentProps } from '../core/component';
 import { useTheme, t } from '../runner/theme';
+import { useMicrophoneOff, useOpenMicrophone } from '../runner/recording';
 
 interface MicrophoneDevice {
   deviceId: string;
@@ -123,6 +124,7 @@ const MicrophoneCheck = ({
   ),
   buttonText = 'Next',
   placeholder = 'Select Microphone',
+  errorContent = <p>The microphone could not be opened. Please check it and try again.</p>,
 }: BaseComponentProps & {
   animate?: boolean;
   /** The button that throws a test recording away. */
@@ -136,16 +138,43 @@ const MicrophoneCheck = ({
   buttonText?: string;
   /** Shown in the microphone menu until a microphone is selected. */
   placeholder?: string;
+  /** Shown when the button could not open the microphone for the experiment's recordings. */
+  errorContent?: ReactNode;
 }) => {
   const th = t(useTheme());
   const [recordingExists, setRecordingExists] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(undefined);
+  const openMicrophone = useOpenMicrophone();
+  const [opening, setOpening] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
+
+  // With the record setting off, there is no microphone to check, so the trial ends at once
+  const microphoneOff = useMicrophoneOff();
+  useEffect(() => {
+    if (microphoneOff) next({});
+  }, [microphoneOff, next]);
+
+  // The button opens the microphone for the rest of the experiment, which browsers only allow in a click
+  const handleNext = async () => {
+    setOpening(true);
+    setOpenFailed(false);
+    try {
+      await openMicrophone(selectedDeviceId);
+      next({});
+    } catch (error) {
+      console.error('Opening the microphone failed:', error);
+      setOpenFailed(true);
+      setOpening(false);
+    }
+  };
 
   const handleMicSelect = (id: string) => {
     setSelectedDeviceId(id);
     updateStore({ __audioInputId: id });
   };
+
+  if (microphoneOff) return null;
 
   return (
     <div className={`min-h-screen ${th.containerBg}`}>
@@ -171,11 +200,10 @@ const MicrophoneCheck = ({
           <div className='animate-fade-in opacity-0'>
             <Article>{playbackContent}</Article>
 
+            {openFailed && <Article>{errorContent}</Article>}
+
             <div className='mt-16 flex justify-center'>
-              <button
-                onClick={() => next({})}
-                className={th.button}
-              >
+              <button onClick={handleNext} disabled={opening} className={th.button}>
                 {buttonText}
               </button>
             </div>

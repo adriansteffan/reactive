@@ -123,6 +123,7 @@ const MicrophoneCheck = ({
     </p>
   ),
   buttonText = 'Next',
+  openingButtonText = 'Initialising microphone...',
   placeholder = 'Select Microphone',
   errorContent = <p>The microphone could not be opened. Please check it and try again.</p>,
 }: BaseComponentProps & {
@@ -136,6 +137,8 @@ const MicrophoneCheck = ({
   /** Shown once a test recording exists, above the button. */
   playbackContent?: ReactNode;
   buttonText?: string;
+  /** The button's text while it opens the microphone. */
+  openingButtonText?: string;
   /** Shown in the microphone menu until a microphone is selected. */
   placeholder?: string;
   /** Shown when the button could not open the microphone for the experiment's recordings. */
@@ -204,7 +207,7 @@ const MicrophoneCheck = ({
 
             <div className='mt-16 flex justify-center'>
               <button onClick={handleNext} disabled={opening} className={th.button}>
-                {buttonText}
+                {opening ? openingButtonText : buttonText}
               </button>
             </div>
           </div>

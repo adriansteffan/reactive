@@ -1058,7 +1058,7 @@ Place it before anything that records, to let participants select and test their
 MicrophoneCheck.trial()
 ```
 
-Its button opens the chosen microphone for the rest of the experiment, which browsers only allow after a click, and Upload closes it again. The browser shows that the microphone is in use all the while, which the consent text should mention. The button waits a moment until the audio has started; if the microphone cannot be opened, `errorContent` says so, and the participant can try again. A recording component of your own reads the chosen device with `useAudioDeviceId()`.
+Its button opens the chosen microphone for the rest of the experiment, which browsers only allow after a click, and Upload closes it again. The browser shows that the microphone is in use all the while, which the consent text should mention. The button waits a moment until the audio has started, showing `openingButtonText`; if the microphone cannot be opened, `errorContent` says so, and the participant can try again. A recording component of your own reads the chosen device with `useAudioDeviceId()`.
 
 ### Recording speech
 
